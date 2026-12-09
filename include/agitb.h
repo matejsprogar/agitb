@@ -61,7 +61,7 @@ public:
 
             const size_t test_repetitions = repetitions_override == 0 ? (size_t)repetitions : std::min((size_t)repetitions, repetitions_override);
             for (size_t r = 1; r <= test_repetitions; ++r) {
-                std::clog << r << '/' << test_repetitions << go_back;
+                std::clog << r << '/' << test_repetitions << '\r';
 
                 utils::rng.seed(utils::rng_seed = utils::rng());
 
@@ -353,7 +353,7 @@ private:
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
-                        std::clog << i << '/' << SimulatedInfinity << go_back;
+                        std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
                     // McNemar's statistic with 10x gain: how far n_W exceeds ten times n_R, in standard deviations
