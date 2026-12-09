@@ -15,7 +15,7 @@
 //    that followed them; the gradient flows back through the T steps of the window (truncated BPTT)
 //  - prediction: the network's output after the window, masked by the current input (#5)
 //  - initial weights come from a fixed generator, so every instance starts the same (#1); fixed work per step (#12)
-class MyAGI
+class LSTM
 {
     static constexpr std::size_t L = 10, H = 32, T = 8, G = 4 * H;    // gates: i, f, g, o
     static constexpr float rate = 0.1f;
@@ -131,7 +131,7 @@ class MyAGI
     }
 
 public:
-    MyAGI()
+    LSTM()
     {
         for (std::size_t r = 0; r < Wx.size(); ++r) Wx[r] = 0.1f * std::sin(float(r));
         for (std::size_t r = 0; r < Wh.size(); ++r) Wh[r] = 0.1f * std::cos(float(r));
@@ -140,7 +140,7 @@ public:
         y = output(h0);
     }
 
-    bool operator==(const MyAGI&) const = default;
+    bool operator==(const LSTM&) const = default;
 
     std::bitset<L> operator()(const std::bitset<L>& p)
     {
@@ -168,7 +168,7 @@ public:
 // Usage: lstm <repetitions> <seed> [test]   (seeds the run; with a test number, runs only that test)
 int main(int argc, char* argv[])
 {
-    using AGITB = sprogar::AGI::TestBed<MyAGI>;
+    using AGITB = sprogar::AGI::TestBed<LSTM>;
 
     const size_t repetitions = argc > 1 ? std::stoul(argv[1]) : 10;
     if (argc > 3)

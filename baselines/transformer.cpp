@@ -15,7 +15,7 @@
 //  - learning: on every step, one gradient step (cross-entropy) that makes the window predict the input that followed it
 //  - prediction: the network's output for the current window, masked by the current input (#5)
 //  - initial weights come from a fixed generator, so every instance starts the same (#1); fixed work per step (#12)
-class MyAGI
+class Transformer
 {
     static constexpr int L = 10, T = 8, D = 32, NH = 2, DK = D / NH, FF = 64;
     static constexpr float rate = 0.05f;
@@ -205,7 +205,7 @@ class MyAGI
     }
 
 public:
-    MyAGI()
+    Transformer()
     {
         auto init = [](Vec& W, int fan_in, float phase) {
             const float s = 1.0f / std::sqrt(float(fan_in));
@@ -217,7 +217,7 @@ public:
         init(W1, D, 0.7f); init(W2, FF, 0.8f); init(Wy, D, 0.9f);
     }
 
-    bool operator==(const MyAGI&) const = default;
+    bool operator==(const Transformer&) const = default;
 
     std::bitset<L> operator()(const std::bitset<L>& p)
     {
@@ -239,7 +239,7 @@ public:
 // Usage: transformer <repetitions> <seed> [test]   (seeds the run; with a test number, runs only that test)
 int main(int argc, char* argv[])
 {
-    using AGITB = sprogar::AGI::TestBed<MyAGI>;
+    using AGITB = sprogar::AGI::TestBed<Transformer>;
 
     const size_t repetitions = argc > 1 ? std::stoul(argv[1]) : 10;
     if (argc > 3)
