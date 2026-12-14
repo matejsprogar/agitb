@@ -309,22 +309,23 @@ private:
                 // a simple world governed by a single rule: a starting input is shifted to the right at least once
                 const Input stop = 0b0000000000;
                 const std::array<InputSequence, 3> world = { { {
-                                            0b1000100001,
-                                            0b0100010000,
-                                            0b0010001000,
+                                            0b0000100001,
+                                            0b0000001000,
+                                            0b0000000010,
                                             stop }, {
-                                            0b0000101000,
-                                            0b0000010100,
+                                            0b0001001000,
+                                            0b0000010010,
+                                            0b0000000100,
                                             stop }, {
-                                            0b1010000010,
-                                            0b0101000001,
-                                            0b0010100000,
-                                            0b0001010000,
-                                            0b0000101000,
+                                            0b1100010000,
+                                            0b0011000100,
+                                            0b0000110001,
+                                            0b0000001100,
+                                            0b0000000011,
                                             stop }
                 } };
-                const Input prefix =        0b0001001000;    // never seen before
-                const Input continuation =  0b0000100100;    // never seen before
+                const Input prefix = 0b0001001000;    // never seen before
+                const Input continuation = 0b0000010010;    // never seen before
 
                 // experience: the world model learns random cases of the world, the random model gets as many random inputs
                 auto world_and_random_models = [&]() {
@@ -353,6 +354,7 @@ private:
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
+                        std::clog << n_W << ':' << n_R << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
