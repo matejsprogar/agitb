@@ -130,8 +130,7 @@ private:
             "#3 Trace",
             RepeatForever,
             []() {
-                //const Input x{utils::random(1, (1<<BitsPerInput) - 1)};       // non-empty random input
-                const Input x{1ull << utils::random(0, BitsPerInput - 1)};         // a single bit random input
+                const Input x{1ull << utils::random(0, BitsPerInput - 1)};      // a single bit random input
                 const InputSequence start_A = { x, x };                         // violation to ARP(#5)
                 const InputSequence start_B = { x, Input() };                   // one input apart
                 const InputSequence pattern(InputSequence::trivial, SequenceLength);
