@@ -356,6 +356,7 @@ private:
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
+                        std::clog << n_W << ':' << n_R << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
