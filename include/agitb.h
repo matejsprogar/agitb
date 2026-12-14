@@ -185,7 +185,7 @@ private:
                     for (time_t attempt = 0; attempt < SimulatedInfinity; ++attempt) {
                         const auto [time, learnable_sequence] = A.learn_anything(SequenceLength);
 
-                        if (time == Infinity)
+                        if (time == SimulatedInfinity)
                             return true;
                     }
                     return false;
@@ -228,8 +228,8 @@ private:
                         InputSequence seq(InputSequence::circular_random, SequenceLength);
 
                         Model B;
-                        time_t B_time = B.time_to_learn(seq);
-                        if (B_time < Infinity and A_time != B_time)
+                        auto B_time = B.time_to_learn(seq);
+                        if (B_time < SimulatedInfinity and A_time != B_time)
                             return true;
                     }
                     return false;
@@ -250,8 +250,8 @@ private:
                     for (size_t attempts = 0; attempts < SimulatedInfinity; ++attempts) {
                         Model B(Model::random); 
 
-                        time_t B_time = B.time_to_learn(seq);
-                        if (B_time < Infinity and A_time != B_time)
+                        auto B_time = B.time_to_learn(seq);
+                        if (B_time < SimulatedInfinity and A_time != B_time)
                             return true;
                     }
                     return false;
@@ -306,23 +306,24 @@ private:
            "#11 Generalisation",
             RepeatOnce,
             []() {
-                // a simple world governed by a single rule: a starting input is shifted to the right at least once
-                const Input stop = 0b0000000000;
+                // a simple world governed by a single rule: inputs get shifted two bits to the the right
                 const std::array<InputSequence, 3> world = { { {
                                             0b0000100001,
                                             0b0000001000,
                                             0b0000000010,
-                                            stop }, {
+                                            0b0000000000},
+                                            {
                                             0b0001001000,
                                             0b0000010010,
                                             0b0000000100,
-                                            stop }, {
+                                            0b0000000000},
+                                            {
                                             0b1100010000,
                                             0b0011000100,
                                             0b0000110001,
                                             0b0000001100,
                                             0b0000000011,
-                                            stop }
+                                            0b0000000000}
                 } };
                 const Input prefix = 0b0001001000;    // never seen before
                 const Input continuation = 0b0000010010;    // never seen before
@@ -333,11 +334,10 @@ private:
                     for (size_t i = utils::random(5, 20); i > 0; --i) {
                         const InputSequence& world_case = utils::random_element(world);
                         InputSequence random_case(InputSequence::random, world_case.size());
-                        random_case.back() = stop;
+                        random_case.back() = Input{};
 
-                        const time_t steps = world_model.time_to_learn(world_case);
-                        const size_t passes = steps == Infinity ? SimulatedInfinity : steps / world_case.size() + 1;
-                        for (size_t pass = 0; pass < passes; ++pass)
+                        const auto time = std::min(world_model.time_to_learn(world_case) + 1, SimulatedInfinity);
+                        for (size_t t=0; t<time; ++t)
                             random_model << random_case;
                     }
                     return std::pair{ std::move(world_model), std::move(random_model) };
@@ -394,7 +394,7 @@ private:
                 // the fastest of several timings of the same batch, each on a copy, so that a single interruption
                 // by the operating system cannot decide the test
                 auto batch_time = [&](const Model& M) {
-                    time_t fastest = Infinity;
+                    time_t fastest = std::numeric_limits<time_t>::max();
                     for (int i = 0; i < 5; ++i) {
                         Model C = M;
                         fastest = std::min(fastest, utils::time_it([&]() { C << timed_batch; }));

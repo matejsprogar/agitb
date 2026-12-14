@@ -47,8 +47,6 @@ namespace AGI {
 inline namespace utils {
     using time_t = size_t;
 
-    constexpr time_t Infinity = std::numeric_limits<time_t>::max();
-
     static unsigned rng_seed = std::random_device{}();
     static std::mt19937 rng(rng_seed);
 
@@ -186,8 +184,8 @@ inline namespace utils {
             const Model starting_point = *this;
             for (size_t attempt = 0; attempt < SimulatedInfinity; ++attempt) {
                 const InputSequence seq(InputSequence::circular_random, length);
-                const time_t time = time_to_learn(seq);
-                if (time < Infinity)
+                const auto time = time_to_learn(seq);
+                if (time < SimulatedInfinity)
                     return std::make_pair(time, seq);
 
                 Model M;
@@ -196,7 +194,7 @@ inline namespace utils {
                 
                 *this = starting_point;
             }
-            return std::make_pair(Infinity, InputSequence());
+            return std::make_pair(SimulatedInfinity, InputSequence());
         }
 
         // Constructs an adult: a model that has reached its capacity (see #6a).
@@ -209,7 +207,7 @@ inline namespace utils {
             Model M, S;
 
             for (size_t adaptations=0;
-                M.learn_anything(length).first != Infinity and adaptations < SimulatedInfinity; 
+                M.learn_anything(length).first != SimulatedInfinity and adaptations < SimulatedInfinity; 
                 ++adaptations) 
             {
                 S = M;
@@ -219,20 +217,20 @@ inline namespace utils {
             return S;
         }
 
-        // Adapts the model to the given input sequence and returns the number of timesteps needed to learn the sequence.
-        time_t time_to_learn(const InputSequence& inputs)
+        // Adapts the model to the given input sequence and returns the number of observations needed to learn the sequence.
+        size_t time_to_learn(const InputSequence& inputs)
         {
             for (size_t iteration = 0; iteration < SimulatedInfinity; ++iteration) {
                 if (process(inputs) == inputs)
-                    return iteration * inputs.size();
+                    return iteration;
             }
-            return Infinity;
+            return SimulatedInfinity;
         }
 
         // Adapts the model to the given input sequence and returns true if perfect prediction is achieved.
         bool learn(const InputSequence& inputs)
         {
-            return time_to_learn(inputs) < Infinity;
+            return time_to_learn(inputs) < SimulatedInfinity;
         }
 
         bool behaves_identically(Model& B)
@@ -275,13 +273,13 @@ inline namespace utils {
         }
     };
  
-    template <typename Func>
+    template <typename Func, typename time_units=std::chrono::microseconds>
     time_t time_it(Func&& f) 
     {
         const auto start = std::chrono::steady_clock::now();
         f();
         const auto stop = std::chrono::steady_clock::now();
-        return (time_t)std::chrono::duration_cast<std::chrono::microseconds>(stop - start).count();
+        return (time_t)std::chrono::duration_cast<time_units>(stop - start).count();
     }
 }   // utils
 }   // AGI
