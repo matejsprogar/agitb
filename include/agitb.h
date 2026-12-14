@@ -73,20 +73,22 @@ public:
         return true;
     }
     // Runs a specified test from the testbed using the given RNG seed.
-    static bool run(unsigned test_number, unsigned seed)
+    static bool run(unsigned test_number, unsigned seed, unsigned repetitions=1)
     {
         utils::rng.seed(utils::rng_seed = seed);
         ASSERT(test_number > 0 and test_number <= testbed.size());
 
-        const auto& [info, repetitions, test] = testbed[test_number-1];
+        const auto& [info, _ , test] = testbed[test_number-1];
 
         std::clog << yellow("Artificial General Intelligence Testbed");
         std::clog << "\nRunning a single test";
         std::clog << "\nRandom seed: " << rng_seed;
         std::clog << "\n\n" << info << std::endl;
 
-        // Run once
-        test();
+        for (unsigned r = 0; r < repetitions; ++r) {
+            std::clog << r+1 << '/' << repetitions << '\r';
+            test();
+        }
 
         std::clog << green("\nPASS\n");
         return true;
@@ -128,7 +130,8 @@ private:
             "#3 Trace",
             RepeatForever,
             []() {
-                const Input x = random<Input>();
+                //const Input x{utils::random(1, (1<<BitsPerInput) - 1)};       // non-empty random input
+                const Input x{1ull << utils::random(0, BitsPerInput - 1)};         // a single bit random input
                 const InputSequence start_A = { x, x };                         // violation to ARP(#5)
                 const InputSequence start_B = { x, Input() };                   // one input apart
                 const InputSequence pattern(InputSequence::trivial, SequenceLength);
@@ -143,7 +146,7 @@ private:
                     B << pattern << start_A << pattern << start_B;
                 }
 
-                ASSERT(not A.behaves_identically(B));                           // the one input still shows
+                ASSERT(not A.behaves_identically(B));                           // the one bit still shows
             }
         },
         {
@@ -354,7 +357,6 @@ private:
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
-                        std::clog << n_W << ':' << n_R << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
