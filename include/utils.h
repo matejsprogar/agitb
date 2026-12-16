@@ -23,6 +23,7 @@
 #include <array>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 #include <numeric>
 #include <bitset>
 #include <format>
@@ -222,7 +223,7 @@ inline namespace utils {
         {
             for (size_t iteration = 0; iteration < SimulatedInfinity; ++iteration) {
                 if (process(inputs) == inputs)
-                    return iteration;
+                    return iteration * inputs.size();
             }
             return SimulatedInfinity;
         }
@@ -255,10 +256,6 @@ inline namespace utils {
                 return prediction;
                     });
         }
-
-    private:
-        ModelUnderTest model;
-        Input current_prediction;
         
         // Modifies the model by processing the given inputs and returns its corresponding predictions.
         InputSequence process(const InputSequence& inputs)
@@ -271,6 +268,10 @@ inline namespace utils {
             }
             return predictions;
         }
+
+    private:
+        ModelUnderTest model;
+        Input current_prediction;
     };
  
     template <typename Func, typename time_units=std::chrono::microseconds>
@@ -280,6 +281,45 @@ inline namespace utils {
         f();
         const auto stop = std::chrono::steady_clock::now();
         return (time_t)std::chrono::duration_cast<time_units>(stop - start).count();
+    }
+
+    template <typename Input, typename Rule>
+    auto create_a_world(Rule rule, const int num_of_world_describing_cases)
+    {
+        auto admissible = [&](Input x) -> bool { return (rule(x) & x).none(); }; // #5 absolute refractory period
+        auto random_world_input = [&](const Input mask = 0) {
+            Input x;
+            do 
+                x = utils::random<Input>(mask); 
+            while (not admissible(x) or rule(x).none());
+            return x;
+        };
+        auto few_continuations = [](Input x) {
+            return x.count() > 2;   // at least 2^(10-2) = 256 possible continuations
+        };
+
+        using InputSequence = utils::InputSequence<Input>;
+
+        std::vector<InputSequence> world(num_of_world_describing_cases);
+
+        Input mask;
+        std::unordered_set<Input> seen;
+        for (InputSequence &world_case : world) {
+            Input x = random_world_input();
+            world_case.push_back(x);
+            do {
+                mask |= x;
+                seen.insert(x);
+                world_case.push_back(x = rule(x));
+            } while (x.any());
+        }
+
+        Input prefix = random_world_input(~mask);
+        // a previously unseen input pattern
+        while (seen.contains(prefix) or not admissible(prefix) or few_continuations(prefix))
+            prefix = random_world_input(~mask);
+
+        return std::pair{ std::move(world), std::move(prefix) };
     }
 }   // utils
 }   // AGI
