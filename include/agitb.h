@@ -317,18 +317,18 @@ private:
                     const auto [world, prefix] = utils::create_a_world<Input>(rule, num_of_world_describing_cases);
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
-                    size_t num_world_inputs = 0;
+                    size_t num_inputs = 0;
                     Model world_model;
-                    while (num_world_inputs < SimulatedInfinity) {
+                    while (num_inputs < SimulatedInfinity) {
                         const InputSequence& world_case = utils::random_element(world);
 
-                        num_world_inputs += world_case.size();
+                        num_inputs += world_case.size();
                         if (world_model.process(world_case) == world_case)
                             break;  // learned to predict at least one world case...
                     }
 
                     Model random_model;
-                    random_model << InputSequence(InputSequence::random, num_world_inputs - 1) << Input{};
+                    random_model << InputSequence(InputSequence::random, num_inputs - 1) << Input{};
                     
                     return std::tuple{ std::move(world_model), std::move(random_model), std::move(prefix) };
                 };

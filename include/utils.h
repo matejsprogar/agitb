@@ -286,16 +286,18 @@ inline namespace utils {
     template <typename Input, typename Rule>
     auto create_a_world(Rule rule, const int num_of_world_describing_cases)
     {
-        auto admissible = [&](Input x) -> bool { return (rule(x) & x).none(); }; // #5 absolute refractory period
-        auto random_world_input = [&](const Input mask = 0) {
+        auto admissible = [&](Input x) -> bool {
+            return (rule(x) & x).none();        // #5 ARP: absolute refractory period
+        };
+        auto nontrivial_random_world_input = [&](const Input mask = 0) {
             Input x;
             do 
                 x = utils::random<Input>(mask); 
             while (not admissible(x) or rule(x).none());
             return x;
         };
-        auto few_continuations = [](Input x) {
-            return x.count() > 2;   // at least 2^(10-2) = 256 possible continuations
+        auto at_least_256_continuations = [](Input x) {
+            return x.count() + 8 <= x.size();   // 8 unset bits have 256 possible continuations (ARP)
         };
 
         using InputSequence = utils::InputSequence<Input>;
@@ -305,7 +307,7 @@ inline namespace utils {
         Input mask;
         std::unordered_set<Input> seen;
         for (InputSequence &world_case : world) {
-            Input x = random_world_input();
+            Input x = nontrivial_random_world_input();
             world_case.push_back(x);
             do {
                 mask |= x;
@@ -314,10 +316,9 @@ inline namespace utils {
             } while (x.any());
         }
 
-        Input prefix = random_world_input(~mask);
-        // a previously unseen input pattern
-        while (seen.contains(prefix) or not admissible(prefix) or few_continuations(prefix))
-            prefix = random_world_input(~mask);
+        Input prefix = nontrivial_random_world_input(~mask);
+        while (seen.contains(prefix) or not admissible(prefix) or not at_least_256_continuations(prefix))
+            prefix = nontrivial_random_world_input(~mask);
 
         return std::pair{ std::move(world), std::move(prefix) };
     }
