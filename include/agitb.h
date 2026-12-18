@@ -350,12 +350,12 @@ private:
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
-                        std::clog << "z=" << McNemar_z(n_W, n_R) << " (" << n_W << ':' << n_R << ") ";
+                        std::clog << n_W << ':' << n_R << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
                     // McNemar's statistic with 10x gain: how far n_W exceeds ten times n_R, in standard deviations
-                    return utils::McNemar_z(n_W, n_R) > 2.326;          // more than ten times better, at the 1% level (one-sided)
+                    return utils::McNemar_z(n_W, n_R, 10) > 2.326;          // more than ten times better, at the 1% level (one-sided)
                 };
 
                 ASSERT(experience_of_the_world_makes_an_order_of_magnitude_difference());

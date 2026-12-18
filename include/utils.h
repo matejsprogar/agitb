@@ -318,8 +318,7 @@ inline namespace utils {
         return nontrivial_random_input(off, rule);
     };
 
-    double McNemar_z(int a, int b) {
-        const double gain = 10;
+    double McNemar_z(int a, int b, double gain=10) {
         return (a - gain * b) / std::sqrt(gain * (a + b));
     }
 
