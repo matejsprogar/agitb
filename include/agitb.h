@@ -44,7 +44,7 @@ public:
     using InputSequence = utils::InputSequence<Input>;
     using Model = utils::Model<SystemUnderEvaluation, Input, SimulatedInfinity>;
 
-    enum test_repetitions { RepeatOnce = 1, RepeatForever = SimulatedInfinity };
+    enum test_repetitions { RepeatOnce = 1, Repeat10x = 10, RepeatForever = SimulatedInfinity };
 
     static_assert(BitsPerInput > 1);
     static_assert(SequenceLength > 1);
@@ -102,11 +102,12 @@ private:
         {
             // All instances of a given model type begin transitioning from an identical initial configuration.
             "#1 Uninformed start", 
-            RepeatOnce,
+            Repeat10x,
             []() {
                 Model A, B;
+                const Input x = random<Input>();
 
-                ASSERT(A == B);				                            // A_0 == B_0
+                ASSERT(A == B);                 // A_0 == B_0
             }
         },
         {
@@ -313,29 +314,28 @@ private:
 
                 auto world_and_random_models = [&]() {
                     const auto prefix = utils::prefix<Input>(rule);
-                    std::vector<InputSequence> world = {
-                        utils::inclusive_sample(prefix, rule),
-                        utils::exclusive_sample(prefix, rule),
-                        utils::exclusive_sample(prefix, rule),
-                        utils::exclusive_sample(prefix, rule)
-                    };
 
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
-                    size_t num_inputs = 0;
-                    Model world_model;
-                    // experience: the world model receives world's samples in random order
-                    std::shuffle(world.begin(), world.end(), utils::rng);
-                    for (const InputSequence& world_sample : world) {
-                        num_inputs += world_sample.size();
-                        world_model << world_sample;
+                    Model world_model, random_model;
+                    for (int hit2x = 0, inputs = 0; hit2x < 2 and inputs < SimulatedInfinity; inputs += 3) {
+                        const Input first_input = utils::random(0.5) ?
+                            utils::inclusive_sample(prefix, rule) :
+                            utils::exclusive_sample(prefix, rule);
+                        const Input second_input = rule(first_input), last_input{};
+
+                        // experience: the world model receives world's samples in random order
+                        world_model << first_input;
+                        hit2x = world_model() == second_input ? hit2x + 1 : 0;
+                        world_model << second_input << last_input;
+
+                        // luck: the random model receives just as many inputs, but with random structure
+                        const Input x = utils::random<Input>();
+                        random_model << InputSequence{ x, utils::random<Input>(x), last_input };
                     }
 
-                    Model random_model;
-                    // the random model gets just as many inputs, but without the world structure
-                    random_model << InputSequence(InputSequence::random, num_inputs - 1) << Input{};
                     
-                    return std::tuple{ std::move(world_model), std::move(random_model), std::move(prefix) };
+                    return std::tuple{ std::move(world_model), std::move(random_model), prefix };
                 };
 
                 // of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
@@ -350,15 +350,12 @@ private:
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
-                        std::clog << n_W << ':' << n_R << ' ';
+                        std::clog << "z=" << McNemar_z(n_W, n_R) << " (" << n_W << ':' << n_R << ") ";
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
                     // McNemar's statistic with 10x gain: how far n_W exceeds ten times n_R, in standard deviations
-                    const double gain = 10;
-                    const double z = (n_W - gain * n_R) / std::sqrt(gain * (n_W + n_R));
-
-                    return z > 2.326;                               // more than ten times better, at the 1% level (one-sided)
+                    return utils::McNemar_z(n_W, n_R) > 2.326;          // more than ten times better, at the 1% level (one-sided)
                 };
 
                 ASSERT(experience_of_the_world_makes_an_order_of_magnitude_difference());

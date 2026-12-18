@@ -298,7 +298,7 @@ inline namespace utils {
     template <typename Input, typename Rule>
     Input prefix(Rule rule) {
         Input x = nontrivial_random_input(Input(0), rule);
-        while (x.count() > x.size() - 8)       // at least 8 toggleable bits
+        while (x.count() > x.size() - 8)       // at least 2^8 possible continuations
             x = nontrivial_random_input(Input(0), rule);
         return x;
     };
@@ -310,16 +310,19 @@ inline namespace utils {
             x.reset(utils::random(0, x.size() - 1));
             x |= on;
         }
-        utils::InputSequence<Input> sample = { x, rule(x), 0 };
-        return std::move(sample);
+        return x;
     };
 
     template <typename Input, typename Rule>
     auto exclusive_sample(const Input off, Rule rule) {
-        Input x = nontrivial_random_input(off, rule);
-        utils::InputSequence<Input> sample = { x, rule(x), 0 };
-        return std::move(sample);
+        return nontrivial_random_input(off, rule);
     };
+
+    double McNemar_z(int a, int b) {
+        const double gain = 10;
+        return (a - gain * b) / std::sqrt(gain * (a + b));
+    }
+
 }   // utils
 }   // AGI
 }   // sprogar
