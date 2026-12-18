@@ -206,7 +206,6 @@ inline namespace utils {
             rng.seed();
 
             Model M, S;
-
             for (size_t adaptations=0;
                 M.learn_anything(length).first != SimulatedInfinity and adaptations < SimulatedInfinity; 
                 ++adaptations) 
@@ -284,43 +283,54 @@ inline namespace utils {
     }
 
     template <typename Input, typename Rule>
-    auto create_a_world(Rule rule, const int num_of_world_describing_cases)
+    auto create_a_world(Rule rule)
     {
-        auto admissible = [&](Input x) -> bool {
-            return (rule(x) & x).none();        // #5 ARP: absolute refractory period
-        };
-        auto nontrivial_random_world_input = [&](const Input mask = 0) {
-            Input x;
-            do 
-                x = utils::random<Input>(mask); 
-            while (not admissible(x) or rule(x).none());
-            return x;
-        };
-        auto at_least_256_continuations = [](Input x) {
-            return x.count() + 8 <= x.size();   // 8 unset bits have 256 possible continuations (ARP)
-        };
-
         using InputSequence = utils::InputSequence<Input>;
 
-        std::vector<InputSequence> world(num_of_world_describing_cases);
+        auto ARP_admissible = [&](const Input x) {
+            return (x & rule(x)).none();
+        };
+        auto nontrivial_random_input = [&](const Input off) {
+            Input x = utils::random<Input>(off);;
+            while (rule(x).none() or !ARP_admissible(x));
+                x = utils::random<Input>(off);
+            return x;
+        };
+        auto random_input_with_256_possible_continuations = [&]() {
+            Input x = nontrivial_random_input(0);
+            while (x.count() != x.size() - 8)       // 8 toggleable bits
+                x = nontrivial_random_input(0);
+            return x;
+        };
+        auto prefix_required_case = [&](const Input off) {
+            Input x = ~rule(off) | off;
+            while (!ARP_admissible(x)) {
+                x.reset(utils::random(0, x.size() - 1));
+                x |= off;
+            }
 
-        Input mask;
-        std::unordered_set<Input> seen;
-        for (InputSequence &world_case : world) {
-            Input x = nontrivial_random_world_input();
-            world_case.push_back(x);
-            do {
-                mask |= x;
-                seen.insert(x);
-                world_case.push_back(x = rule(x));
-            } while (x.any());
-        }
+            InputSequence world_case = { x, rule(x), 0 };
+            return std::move(world_case);
+        };
+        auto make_case = [&](const Input off, Input& mask) {
+            Input x = nontrivial_random_input(off);
+            InputSequence world_case = { x, rule(x), 0 };
 
-        Input prefix = nontrivial_random_world_input(~mask);
-        while (seen.contains(prefix) or not admissible(prefix) or not at_least_256_continuations(prefix))
-            prefix = nontrivial_random_world_input(~mask);
+            mask |= x;
+            mask |= rule(x);
+            return std::move(world_case);
+        };
 
-        return std::pair{ std::move(world), std::move(prefix) };
+
+        const Input prefix = random_input_with_256_possible_continuations();
+        std::vector<InputSequence> world;
+
+        Input mask = ~rule(~0);
+        world.push_back(prefix_required_case(prefix));
+        while (!mask.all())
+            world.push_back(make_case(prefix, mask));
+
+        return std::tuple{ std::move(world), std::move(prefix) };
     }
 }   // utils
 }   // AGI

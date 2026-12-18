@@ -309,16 +309,16 @@ private:
             RepeatOnce,
             []() {
                 // a simple world governed by a single rule
-                auto rule = [](Input x) -> Input { return x >> 2; };
+                auto rule = [](const Input x) -> Input { return x >> 2; };
 
-                // experience: the world model learns random cases of the world, the random model gets as many random inputs
                 auto world_and_random_models = [&]() {
-                    const int num_of_world_describing_cases = 5;
-                    const auto [world, prefix] = utils::create_a_world<Input>(rule, num_of_world_describing_cases);
+                    auto [world, prefix] = utils::create_a_world<Input>(rule);
+    
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
                     size_t num_inputs = 0;
                     Model world_model;
+                    // experience: the world model receives random cases of the world
                     while (num_inputs < SimulatedInfinity) {
                         const InputSequence& world_case = utils::random_element(world);
 
@@ -328,6 +328,7 @@ private:
                     }
 
                     Model random_model;
+                    // the random model gets just as many inputs, but without the world structure
                     random_model << InputSequence(InputSequence::random, num_inputs - 1) << Input{};
                     
                     return std::tuple{ std::move(world_model), std::move(random_model), std::move(prefix) };
@@ -339,8 +340,9 @@ private:
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
                         auto [W, R, prefix] = world_and_random_models();
 
-                        const bool W_hit = W(prefix) == rule(prefix);
-                        const bool R_hit = R(prefix) == rule(prefix);
+                        const Input continuation = rule(prefix);
+                        const bool W_hit = W(prefix) == continuation;
+                        const bool R_hit = R(prefix) == continuation;
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
