@@ -283,55 +283,43 @@ inline namespace utils {
     }
 
     template <typename Input, typename Rule>
-    auto create_a_world(Rule rule)
-    {
-        using InputSequence = utils::InputSequence<Input>;
+    bool ARP_admissible(const Input x, Rule rule) {
+        return (x & rule(x)).none();
+    };
 
-        auto ARP_admissible = [&](const Input x) {
-            return (x & rule(x)).none();
-        };
-        auto nontrivial_random_input = [&](const Input off) {
-            Input x = utils::random<Input>(off);;
-            while (rule(x).none() or !ARP_admissible(x));
-                x = utils::random<Input>(off);
-            return x;
-        };
-        auto random_input_with_256_possible_continuations = [&]() {
-            Input x = nontrivial_random_input(0);
-            while (x.count() != x.size() - 8)       // 8 toggleable bits
-                x = nontrivial_random_input(0);
-            return x;
-        };
-        auto prefix_required_case = [&](const Input off) {
-            Input x = ~rule(off) | off;
-            while (!ARP_admissible(x)) {
-                x.reset(utils::random(0, x.size() - 1));
-                x |= off;
-            }
+    template <typename Input, typename Rule>
+    Input nontrivial_random_input(const Input off, Rule rule) {
+        Input x = utils::random<Input>(off);;
+        while (rule(x).none() or !ARP_admissible(x, rule))
+            x = utils::random<Input>(off);
+        return x;
+    };
 
-            InputSequence world_case = { x, rule(x), 0 };
-            return std::move(world_case);
-        };
-        auto make_case = [&](const Input off, Input& mask) {
-            Input x = nontrivial_random_input(off);
-            InputSequence world_case = { x, rule(x), 0 };
+    template <typename Input, typename Rule>
+    Input prefix(Rule rule) {
+        Input x = nontrivial_random_input(Input(0), rule);
+        while (x.count() > x.size() - 8)       // at least 8 toggleable bits
+            x = nontrivial_random_input(Input(0), rule);
+        return x;
+    };
 
-            mask |= x;
-            mask |= rule(x);
-            return std::move(world_case);
-        };
+    template <typename Input, typename Rule>
+    auto inclusive_sample(const Input on, Rule rule) {
+        Input x = ~rule(on) | on;
+        while (!ARP_admissible(x, rule)) {
+            x.reset(utils::random(0, x.size() - 1));
+            x |= on;
+        }
+        utils::InputSequence<Input> sample = { x, rule(x), 0 };
+        return std::move(sample);
+    };
 
-
-        const Input prefix = random_input_with_256_possible_continuations();
-        std::vector<InputSequence> world;
-
-        Input mask = ~rule(~0);
-        world.push_back(prefix_required_case(prefix));
-        while (!mask.all())
-            world.push_back(make_case(prefix, mask));
-
-        return std::tuple{ std::move(world), std::move(prefix) };
-    }
+    template <typename Input, typename Rule>
+    auto exclusive_sample(const Input off, Rule rule) {
+        Input x = nontrivial_random_input(off, rule);
+        utils::InputSequence<Input> sample = { x, rule(x), 0 };
+        return std::move(sample);
+    };
 }   // utils
 }   // AGI
 }   // sprogar

@@ -312,19 +312,23 @@ private:
                 auto rule = [](const Input x) -> Input { return x >> 2; };
 
                 auto world_and_random_models = [&]() {
-                    auto [world, prefix] = utils::create_a_world<Input>(rule);
-    
+                    const auto prefix = utils::prefix<Input>(rule);
+                    std::vector<InputSequence> world = {
+                        utils::inclusive_sample(prefix, rule),
+                        utils::exclusive_sample(prefix, rule),
+                        utils::exclusive_sample(prefix, rule),
+                        utils::exclusive_sample(prefix, rule)
+                    };
+
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
                     size_t num_inputs = 0;
                     Model world_model;
-                    // experience: the world model receives random cases of the world
-                    while (num_inputs < SimulatedInfinity) {
-                        const InputSequence& world_case = utils::random_element(world);
-
-                        num_inputs += world_case.size();
-                        if (world_model.process(world_case) == world_case)
-                            break;  // learned to predict at least one world case...
+                    // experience: the world model receives world's samples in random order
+                    std::shuffle(world.begin(), world.end(), utils::rng);
+                    for (const InputSequence& world_sample : world) {
+                        num_inputs += world_sample.size();
+                        world_model << world_sample;
                     }
 
                     Model random_model;
