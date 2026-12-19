@@ -287,6 +287,7 @@ inline namespace utils {
         return (x & rule(x)).none();
     };
 
+    // Returns a non-empty, admissible input under the given rule that yields a non-empty continuation.
     template <typename Input, typename Rule>
     Input nontrivial_random_input(const Input off, Rule rule) {
         Input x = utils::random<Input>(off);;
@@ -295,14 +296,16 @@ inline namespace utils {
         return x;
     };
 
+    // Returns a non-trivial input with at least 8 unset bits, allowing for at least 256 possible continuations.
     template <typename Input, typename Rule>
-    Input prefix(Rule rule) {
+    Input random_prefix(Rule rule) {
         Input x = nontrivial_random_input(Input(0), rule);
-        while (x.count() > x.size() - 8)       // at least 2^8 possible continuations
+        while (x.count() > x.size() - 8)
             x = nontrivial_random_input(Input(0), rule);
         return x;
     };
 
+    // Returns an admissible, non-identical input that includes the given one.
     template <typename Input, typename Rule>
     auto inclusive_sample(const Input on, Rule rule) {
         Input x = ~rule(on) | on;
@@ -310,9 +313,11 @@ inline namespace utils {
             x.reset(utils::random(0, x.size() - 1));
             x |= on;
         }
+        ASSERT(x != on);
         return x;
     };
 
+    // Returns an admissible input that excludes all bits from the given input.
     template <typename Input, typename Rule>
     auto exclusive_sample(const Input off, Rule rule) {
         return nontrivial_random_input(off, rule);

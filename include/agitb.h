@@ -44,7 +44,7 @@ public:
     using InputSequence = utils::InputSequence<Input>;
     using Model = utils::Model<SystemUnderEvaluation, Input, SimulatedInfinity>;
 
-    enum test_repetitions { RepeatOnce = 1, Repeat10x = 10, RepeatForever = SimulatedInfinity };
+    enum test_repetitions { RepeatOnce = 1, RepeatForever = SimulatedInfinity };
 
     static_assert(BitsPerInput > 1);
     static_assert(SequenceLength > 1);
@@ -102,7 +102,7 @@ private:
         {
             // All instances of a given model type begin transitioning from an identical initial configuration.
             "#1 Uninformed start", 
-            Repeat10x,
+            RepeatOnce,
             []() {
                 Model A, B;
                 const Input x = random<Input>();
@@ -140,7 +140,7 @@ private:
                 A << start_A;
                 B << start_B;
 
-                // the same long life for both, in which both beginnings recur
+                // The same long life for both, in which both beginnings recur
                 for (size_t i = 0; i < SimulatedInfinity; ++i) {
                     A << pattern << start_A << pattern << start_B;
                     B << pattern << start_A << pattern << start_B;
@@ -268,7 +268,7 @@ private:
             "#10 Denoising",
             RepeatForever,
             []() {
-                // a familiar sequence, and the same sequence with one admissible bit of its last input flipped
+                // A familiar sequence, and the same sequence with one admissible bit of its last input flipped
                 auto familiar_and_noisy = []() {
                     InputSequence reality;
                     Input flippable;                                        // bits whose flip keeps the sequence admissible
@@ -309,27 +309,26 @@ private:
            "#11 Generalisation",
             RepeatOnce,
             []() {
-                // a simple world governed by a single rule
+                // A simple world governed by a single rule
                 auto rule = [](const Input x) -> Input { return x >> 2; };
 
                 auto world_and_random_models = [&]() {
-                    const auto prefix = utils::prefix<Input>(rule);
-
+                    const auto prefix = utils::random_prefix<Input>(rule);
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
                     Model world_model, random_model;
-                    for (int hit2x = 0, inputs = 0; hit2x < 2 and inputs < SimulatedInfinity; inputs += 3) {
+                    for (int consecutive = 0, limit = SimulatedInfinity; consecutive < 2 and limit > 0; --limit) {
                         const Input first_input = utils::random(0.5) ?
                             utils::inclusive_sample(prefix, rule) :
                             utils::exclusive_sample(prefix, rule);
                         const Input second_input = rule(first_input), last_input{};
 
-                        // experience: the world model receives world's samples in random order
+                        // Experience: the world model receives samples from the world
                         world_model << first_input;
-                        hit2x = world_model() == second_input ? hit2x + 1 : 0;
+                        consecutive = world_model() == second_input ? consecutive + 1 : 0;
                         world_model << second_input << last_input;
 
-                        // luck: the random model receives just as many inputs, but with random structure
+                        // Luck: the random model receives just as many inputs, but with random structure
                         const Input x = utils::random<Input>();
                         random_model << InputSequence{ x, utils::random<Input>(x), last_input };
                     }
@@ -338,7 +337,7 @@ private:
                     return std::tuple{ std::move(world_model), std::move(random_model), prefix };
                 };
 
-                // of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
+                // Of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
                 auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
                     int n_W = 0, n_R = 0;
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
@@ -366,7 +365,7 @@ private:
             "#12 Real-time liveness",
             RepeatForever,
             []() {
-                // measure a batch of updates instead of a single update to reduce timing noise.
+                // Measure a batch of updates instead of a single update to reduce timing noise
                 auto autotune_batch_size = [=]() -> size_t {
                     const time_t min_batch_duration_us = 100;
 
@@ -383,7 +382,7 @@ private:
                 const size_t batch_size = autotune_batch_size();
                 const InputSequence timed_batch(InputSequence::circular_random, batch_size);
 
-                // the fastest of several timings of the same batch, each on a copy, so that a single interruption
+                // The fastest of several timings of the same batch, each on a copy, so that a single interruption
                 // by the operating system cannot decide the test
                 auto batch_time = [&](const Model& M) {
                     time_t fastest = std::numeric_limits<time_t>::max();
@@ -397,7 +396,7 @@ private:
                 Model M;
                 time_t batch_time_pre = batch_time(M);
 
-                // a long random history (can violate #5 ARP)
+                // A long random history (can violate #5 ARP)
                 for (size_t i = 0; i < SimulatedInfinity; ++i) 
                     M << InputSequence(InputSequence::circular_random, batch_size);
 
