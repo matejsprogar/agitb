@@ -287,27 +287,28 @@ inline namespace utils {
         return (x & rule(x)).none();
     };
 
-    // Returns a non-trivial admissible input with at least 2 (un)set bits.
+    // Returns an admissible input with at least 2 bits set that has a non-empty continuation.
     template <typename Input, typename Rule>
     Input random_prefix(Rule rule) {
         Input x = utils::random<Input>();
-        while (x.count() < 2 and rule(x).none() or !ARP_admissible(x, rule))
+        while (x.count() != 2 or rule(x).none() or !ARP_admissible(x, rule))
             x = utils::random<Input>();
         return x;
     };
 
     // Returns a range of admissible inputs distinct from the given prefix.
-    template <typename Input, typename Rule>
-    auto world_samples(const Input prefix, Rule rule) {
-        std::vector<Input> world;
+    template <unsigned N, typename Rule>
+    auto world_samples(const std::bitset<N> prefix, Rule rule) {
+        std::vector<std::bitset<N>> world;
 
-        for (auto i = Input{~0ull}.to_ulong(); i > 0; --i) {
-            Input x(i);
-            if (x != prefix)                                    // a model must never be given a true prefix
-                if (ARP_admissible(x, rule))                    // AGITB general ARP requirement
-                    if (rule(x).any() and                       // non-empty x continuation
-                        x.count() >= 2 and                      // x is at least somewhat complex
-                        (x & prefix).count() <= 1)              // x overlaps with prefix in one bit at most
+        world.reserve(1 << (N-1));
+        for (unsigned i = 1; i < (1<<N)-1; ++i) {
+            std::bitset<N> x{ i };
+            if (ARP_admissible(x, rule)     // AGITB ARP requirement
+                and rule(x).any()           // avoid empty x continuations
+                and x != prefix             // not the prefix
+                //and (x & prefix) == prefix  // x must completely overlap the prefix
+                and x.count() >= 4)         // at least two additional bits are not noise
                     {
                         world.push_back(x);
                     }
@@ -328,7 +329,7 @@ inline namespace utils {
         {
             for (int i = 9; i >= 0; --i)
                 os << x.val[i] << ' ';
-            os << ":" << x.val.to_ulong();
+            os << x.val.to_ulong();
             return os;
         }
     };

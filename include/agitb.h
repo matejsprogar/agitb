@@ -315,25 +315,22 @@ private:
 
                 auto world_and_random_models = [&]() {
                     const auto prefix = utils::random_prefix<Input>(rule);
-                    const auto world = utils::world_samples(prefix, rule);
+                    auto world = utils::world_samples(prefix, rule);
+                    
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
-                    //std::copy(world.begin(), world.end(), std::ostream_iterator<BitPrint<10>>(std::cout,"\n"));
+                    Model world_model, random_model;
 
                     size_t inputs = 0;
-                    Model world_model;
-                    // World experience: the world model receives a sample, its rule-based transformation, and an empty input
-                    for (Input todo = prefix; todo.any() and inputs < world.size(); ++inputs) {
-                        const Input x = utils::random_element(world);
-                        const Input y = world_model(x);
-                        world_model << rule(x) << Input{};
-
-                        const Input correct = y & rule(x);
-                        todo = correct.any() ? todo & ~correct : prefix;
+                    // World training: the world model learns N triplets (x, rule(x), 0), chosen randomly with replacement
+                    std::shuffle(world.begin(), world.end(), utils::rng);
+                    for (const Input x : world) {
+                        ASSERT(x != prefix);
+                        inputs += 3 + world_model.time_to_learn({ x, rule(x), Input{} });
                     }
-                    Model random_model;
-                    // Random training: the random model receives as many inputs as the world model, but without structure
-                    random_model << utils::InputSequence(InputSequence::random, inputs);
+
+                    // Random training: the random model receives just as many inputs as the world model
+                    random_model << utils::InputSequence(InputSequence::random, inputs - 1) << Input{};
                     
                     return std::tuple{ std::move(world_model), std::move(random_model), prefix };
                 };
