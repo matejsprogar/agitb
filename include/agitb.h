@@ -308,43 +308,53 @@ private:
            "#11 Generalisation",
             RepeatOnce,
             []() {
-                // a simple world governed by a single rule
-                auto rule = [](Input x) -> Input { return x >> 2; };
+                // a simple world governed by a single rule: inputs get shifted two bits to the the right
+                const std::array<InputSequence, 3> world = { { {
+                                            0b1000100001,
+                                            0b0100010000,
+                                            0b0010001000,
+                                            0b0000000000 },
+                                            {
+                                            0b0000101000,
+                                            0b0000010100,
+                                            0b0000000000 },
+                                            {
+                                            0b1010000010,
+                                            0b0101000001,
+                                            0b0010100000,
+                                            0b0001010000,
+                                            0b0000101000,
+                                            0b0000000000 }
+                } };
+                const Input prefix = 0b0001001000;    // never seen before
+                const Input continuation = 0b0000010010;    // never seen before
 
                 // experience: the world model learns random cases of the world, the random model gets as many random inputs
                 auto world_and_random_models = [&]() {
-                    const int num_of_world_describing_cases = 5;
-                    const auto [world, prefix] = utils::create_a_world<Input>(rule, num_of_world_describing_cases);
-                    ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
-
-                    size_t num_inputs = 0;
-                    Model world_model;
-                    while (num_inputs < SimulatedInfinity) {
+                    Model world_model, random_model;
+                    for (size_t i = utils::random(5, 20); i > 0; --i) {
                         const InputSequence& world_case = utils::random_element(world);
+                        InputSequence random_case(InputSequence::random, world_case.size());
+                        random_case.back() = Input{};
 
-                        num_inputs += world_case.size();
-                        if (world_model.process(world_case) == world_case)
-                            break;  // learned to predict at least one world case...
+                        const auto time = std::min(world_model.time_to_learn(world_case) + 1, SimulatedInfinity);
+                        for (size_t t = 0; t < time; ++t)
+                            random_model << random_case;
                     }
-
-                    Model random_model;
-                    random_model << InputSequence(InputSequence::random, num_inputs - 1) << Input{};
-                    
-                    return std::tuple{ std::move(world_model), std::move(random_model), std::move(prefix) };
+                    return std::pair{ std::move(world_model), std::move(random_model) };
                 };
 
                 // of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
                 auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
                     int n_W = 0, n_R = 0;
-                    for (size_t i = 1; i <= SimulatedInfinity; ++i) {
-                        auto [W, R, prefix] = world_and_random_models();
+                    for (size_t i = 0; i < SimulatedInfinity; ++i) {
+                        auto [W, R] = world_and_random_models();
 
-                        const bool W_hit = W(prefix) == rule(prefix);
-                        const bool R_hit = R(prefix) == rule(prefix);
+                        const bool W_hit = W(prefix) == continuation;
+                        const bool R_hit = R(prefix) == continuation;
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
-                        std::clog << n_W << ':' << n_R << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
@@ -355,6 +365,7 @@ private:
                     return z > 2.326;                               // more than ten times better, at the 1% level (one-sided)
                 };
 
+                ASSERT(Model{}(prefix) != continuation);            // the answer is not built in
                 ASSERT(experience_of_the_world_makes_an_order_of_magnitude_difference());
             }
         },
