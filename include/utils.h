@@ -289,38 +289,44 @@ inline namespace utils {
 
     // Returns a non-empty, admissible input under the given rule that yields a non-empty continuation.
     template <typename Input, typename Rule>
-    Input nontrivial_random_input(const Input off, Rule rule) {
-        Input x = utils::random<Input>(off);;
+    Input nontrivial_random_input(Rule rule) {
+        Input x = utils::random<Input>();;
         while (rule(x).none() or !ARP_admissible(x, rule))
-            x = utils::random<Input>(off);
+            x = utils::random<Input>();
         return x;
     };
 
     // Returns a non-trivial input with at least 8 unset bits, allowing for at least 256 possible continuations.
     template <typename Input, typename Rule>
     Input random_prefix(Rule rule) {
-        Input x = nontrivial_random_input(Input(0), rule);
+        Input x = nontrivial_random_input<Input>(rule);
         while (x.count() > x.size() - 8)
-            x = nontrivial_random_input(Input(0), rule);
+            x = nontrivial_random_input<Input>(rule);
         return x;
     };
 
     // Returns an admissible, non-identical input that includes the given one.
     template <typename Input, typename Rule>
-    auto inclusive_sample(const Input on, Rule rule) {
-        Input x = ~rule(on) | on;
-        while (!ARP_admissible(x, rule)) {
-            x.reset(utils::random(0, x.size() - 1));
-            x |= on;
+    auto inclusive_samples(const Input on, Rule rule) {
+        std::vector<Input> inclusions;
+        for (auto i = Input{~0ull}.to_ulong(); i > 0; --i) {
+            Input x(i);
+            if ((x & on) == on and ARP_admissible(x, rule))
+                inclusions.push_back(x);
         }
-        ASSERT(x != on);
-        return x;
+        return inclusions;
     };
 
-    // Returns an admissible input that excludes all bits from the given input.
+    // Returns a non-empty admissible input that excludes all bits from the given input.
     template <typename Input, typename Rule>
-    auto exclusive_sample(const Input off, Rule rule) {
-        return nontrivial_random_input(off, rule);
+    auto exclusive_samples(const Input off, Rule rule) {
+        std::vector<Input> exclusions;
+        for (auto i = Input{~0ull}.to_ulong(); i > 0; --i) {
+            Input x(i);
+            if ((x & off).none() and ARP_admissible(x, rule))
+                exclusions.push_back(x);
+        }
+        return exclusions;
     };
 
     double McNemar_z(int a, int b, double gain=10) {

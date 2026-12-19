@@ -310,17 +310,19 @@ private:
             RepeatOnce,
             []() {
                 // A simple world governed by a single rule
-                auto rule = [](const Input x) -> Input { return x >> 2; };
+                auto rule = [](const Input x) -> Input { return x >> 3; };
 
                 auto world_and_random_models = [&]() {
                     const auto prefix = utils::random_prefix<Input>(rule);
+                    const auto admissible_inclusions = utils::inclusive_samples(prefix, rule);
+                    const auto admissible_exclusions = utils::exclusive_samples(prefix, rule);
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
                     Model world_model, random_model;
                     for (int consecutive = 0, limit = SimulatedInfinity; consecutive < 2 and limit > 0; --limit) {
-                        const Input first_input = utils::random(0.5) ?
-                            utils::inclusive_sample(prefix, rule) :
-                            utils::exclusive_sample(prefix, rule);
+                        const Input first_input = utils::random(0.25) ? 
+                            utils::random_element(admissible_inclusions) : 
+                            utils::random_element(admissible_exclusions);
                         const Input second_input = rule(first_input), last_input{};
 
                         // Experience: the world model receives samples from the world
