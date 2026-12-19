@@ -23,6 +23,7 @@
 #include <bitset>
 #include <algorithm>
 #include <chrono>
+#include <set>
 
 #include "utils.h"
 
@@ -310,31 +311,29 @@ private:
             RepeatOnce,
             []() {
                 // A simple world governed by a single rule
-                auto rule = [](const Input x) -> Input { return x >> 3; };
+                auto rule = [](const Input x) -> Input { return x >> 2; };
 
                 auto world_and_random_models = [&]() {
                     const auto prefix = utils::random_prefix<Input>(rule);
-                    const auto admissible_inclusions = utils::inclusive_samples(prefix, rule);
-                    const auto admissible_exclusions = utils::exclusive_samples(prefix, rule);
+                    const auto world = utils::world_samples(prefix, rule);
                     ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
 
-                    Model world_model, random_model;
-                    for (int consecutive = 0, limit = SimulatedInfinity; consecutive < 2 and limit > 0; --limit) {
-                        const Input first_input = utils::random(0.25) ? 
-                            utils::random_element(admissible_inclusions) : 
-                            utils::random_element(admissible_exclusions);
-                        const Input second_input = rule(first_input), last_input{};
+                    //std::copy(world.begin(), world.end(), std::ostream_iterator<BitPrint<10>>(std::cout,"\n"));
 
-                        // Experience: the world model receives samples from the world
-                        world_model << first_input;
-                        consecutive = world_model() == second_input ? consecutive + 1 : 0;
-                        world_model << second_input << last_input;
+                    size_t inputs = 0;
+                    Model world_model;
+                    // World experience: the world model receives a sample, its rule-based transformation, and an empty input
+                    for (Input todo = prefix; todo.any() and inputs < world.size(); ++inputs) {
+                        const Input x = utils::random_element(world);
+                        const Input y = world_model(x);
+                        world_model << rule(x) << Input{};
 
-                        // Luck: the random model receives just as many inputs, but with random structure
-                        const Input x = utils::random<Input>();
-                        random_model << InputSequence{ x, utils::random<Input>(x), last_input };
+                        const Input correct = y & rule(x);
+                        todo = correct.any() ? todo & ~correct : prefix;
                     }
-
+                    Model random_model;
+                    // Random training: the random model receives as many inputs as the world model, but without structure
+                    random_model << utils::InputSequence(InputSequence::random, inputs);
                     
                     return std::tuple{ std::move(world_model), std::move(random_model), prefix };
                 };

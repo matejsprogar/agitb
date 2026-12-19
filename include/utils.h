@@ -287,51 +287,51 @@ inline namespace utils {
         return (x & rule(x)).none();
     };
 
-    // Returns a non-empty, admissible input under the given rule that yields a non-empty continuation.
+    // Returns a non-trivial admissible input with at least 2 (un)set bits.
     template <typename Input, typename Rule>
-    Input nontrivial_random_input(Rule rule) {
-        Input x = utils::random<Input>();;
-        while (rule(x).none() or !ARP_admissible(x, rule))
+    Input random_prefix(Rule rule) {
+        Input x = utils::random<Input>();
+        while (x.count() < 2 and rule(x).none() or !ARP_admissible(x, rule))
             x = utils::random<Input>();
         return x;
     };
 
-    // Returns a non-trivial input with at least 8 unset bits, allowing for at least 256 possible continuations.
+    // Returns a range of admissible inputs distinct from the given prefix.
     template <typename Input, typename Rule>
-    Input random_prefix(Rule rule) {
-        Input x = nontrivial_random_input<Input>(rule);
-        while (x.count() > x.size() - 8)
-            x = nontrivial_random_input<Input>(rule);
-        return x;
-    };
+    auto world_samples(const Input prefix, Rule rule) {
+        std::vector<Input> world;
 
-    // Returns an admissible, non-identical input that includes the given one.
-    template <typename Input, typename Rule>
-    auto inclusive_samples(const Input on, Rule rule) {
-        std::vector<Input> inclusions;
         for (auto i = Input{~0ull}.to_ulong(); i > 0; --i) {
             Input x(i);
-            if ((x & on) == on and ARP_admissible(x, rule))
-                inclusions.push_back(x);
+            if (x != prefix)                                    // a model must never be given a true prefix
+                if (ARP_admissible(x, rule))                    // AGITB general ARP requirement
+                    if (rule(x).any() and                       // non-empty x continuation
+                        x.count() >= 2 and                      // x is at least somewhat complex
+                        (x & prefix).count() <= 1)              // x overlaps with prefix in one bit at most
+                    {
+                        world.push_back(x);
+                    }
         }
-        return inclusions;
-    };
-
-    // Returns a non-empty admissible input that excludes all bits from the given input.
-    template <typename Input, typename Rule>
-    auto exclusive_samples(const Input off, Rule rule) {
-        std::vector<Input> exclusions;
-        for (auto i = Input{~0ull}.to_ulong(); i > 0; --i) {
-            Input x(i);
-            if ((x & off).none() and ARP_admissible(x, rule))
-                exclusions.push_back(x);
-        }
-        return exclusions;
-    };
+        return world;
+    }
 
     double McNemar_z(int a, int b, double gain=10) {
         return (a - gain * b) / std::sqrt(gain * (a + b));
     }
+
+    template <unsigned N>
+    struct BitPrint
+    {
+        std::bitset<N> val;
+        BitPrint(std::bitset<N> x) : val(x) {}
+        friend std::ostream& operator << (std::ostream& os, const BitPrint& x)
+        {
+            for (int i = 9; i >= 0; --i)
+                os << x.val[i] << ' ';
+            os << ":" << x.val.to_ulong();
+            return os;
+        }
+    };
 
 }   // utils
 }   // AGI
