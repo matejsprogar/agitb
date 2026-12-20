@@ -222,7 +222,7 @@ inline namespace utils {
         {
             for (size_t iteration = 0; iteration < SimulatedInfinity; ++iteration) {
                 if (process(inputs) == inputs)
-                    return iteration * inputs.size();
+                    return iteration;
             }
             return SimulatedInfinity;
         }
