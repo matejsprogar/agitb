@@ -287,7 +287,7 @@ inline namespace utils {
         return (x & rule(x)).none();
     };
 
-    // Returns an admissible input with at least 2 bits set that has a non-empty continuation.
+    // Returns an admissible input with 2 bits set and non-empty continuation under the rule.
     template <typename Input, typename Rule>
     Input random_prefix(Rule rule) {
         Input x = utils::random<Input>();
@@ -295,6 +295,14 @@ inline namespace utils {
             x = utils::random<Input>();
         return x;
     };
+
+    template <typename Input, typename Rule>
+    bool equivalent(Input x, const Input prefix, Rule rule) {
+        for (; x.any(); x = rule(x))
+            if (x == prefix)
+                return true;   
+        return false;
+    }
 
     // Returns a range of admissible inputs distinct from the given prefix.
     template <unsigned N, typename Rule>
@@ -304,16 +312,30 @@ inline namespace utils {
         world.reserve(1 << (N-1));
         for (unsigned i = 1; i < (1<<N)-1; ++i) {
             std::bitset<N> x{ i };
-            if (ARP_admissible(x, rule)     // AGITB ARP requirement
-                and rule(x).any()           // avoid empty x continuations
-                and x != prefix             // not the prefix
-                //and (x & prefix) == prefix  // x must completely overlap the prefix
-                and x.count() >= 4)         // at least two additional bits are not noise
+            if (!equivalent(x, prefix, rule)        // x0 != prefix, x1 != prefix, ...
+                and ARP_admissible(x, rule)         // ARP requirement #5
+                and rule(x).any()                   // avoid empty x continuations
+                and x != prefix                     // not the prefix
+                //and (x & prefix) == prefix        // x must completely overlap the prefix
+                and x.count() >= prefix.count()+2)  // two or more additional bits are not noise
                     {
                         world.push_back(x);
                     }
         }
         return world;
+    }
+
+    template <typename Input, typename Rule>
+    auto behaviour(const Input start, Rule rule) {
+        using InputSequence = utils::InputSequence<Input>;
+        InputSequence seq;
+
+        Input x = start;
+        while (x.any() and utils::random(0.5)) {
+            seq.push_back(x);
+            x = rule(x);
+        }
+        return seq;
     }
 
     double McNemar_z(int a, int b, double gain=10) {

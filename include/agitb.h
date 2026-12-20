@@ -311,7 +311,7 @@ private:
             RepeatOnce,
             []() {
                 // A simple world governed by a single rule
-                auto rule = [](const Input x) -> Input { return x >> 2; };
+                auto rule = [](const Input x) -> Input { return x >> 4; };
 
                 auto world_and_random_models = [&]() {
                     const auto prefix = utils::random_prefix<Input>(rule);
@@ -326,7 +326,8 @@ private:
                     std::shuffle(world.begin(), world.end(), utils::rng);
                     for (const Input x : world) {
                         ASSERT(x != prefix);
-                        inputs += 3 + world_model.time_to_learn({ x, rule(x), Input{} });
+                        const InputSequence seq = utils::behaviour(x, rule);
+                        inputs += seq.size() * (1 + world_model.time_to_learn(seq));
                     }
 
                     // Random training: the random model receives just as many inputs as the world model
