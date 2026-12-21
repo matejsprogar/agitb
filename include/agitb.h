@@ -23,7 +23,6 @@
 #include <bitset>
 #include <algorithm>
 #include <chrono>
-#include <set>
 
 #include "utils.h"
 
@@ -311,7 +310,7 @@ private:
             RepeatOnce,
             []() {
                 // A simple world governed by a single rule
-                auto rule = [](const Input x) -> Input { return x >> 2; };
+                auto rule = [](const Input x) -> Input { return x >> 3; };
 
                 auto world_and_random_models = [&]() {
                     const auto prefix = utils::random_prefix<Input>(rule);
@@ -322,15 +321,14 @@ private:
                     Model world_model, random_model;
 
                     size_t inputs = 0;
-                    // World training: the world model learns N triplets (x, rule(x), 0), chosen randomly with replacement
+                    // World training:
                     std::shuffle(world.begin(), world.end(), utils::rng);
                     for (const Input x : world) {
-                        const InputSequence seq = utils::behaviour(x, rule);
-                        inputs += seq.size();
-                        world_model << seq;
+                        world_model << InputSequence{ x, rule(x), Input{} };
+                        inputs += 3;
                     }
 
-                    // Random training: the random model receives just as many inputs as the world model
+                    // Random training:
                     random_model << utils::InputSequence(InputSequence::random, inputs - 1) << Input{};
                     
                     return std::tuple{ std::move(world_model), std::move(random_model), prefix };

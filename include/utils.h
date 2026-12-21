@@ -320,7 +320,7 @@ inline namespace utils {
     }
 
     // Returns a range of admissible inputs distinct from the given prefix.
-    template <unsigned N, typename Rule>
+    template <size_t N, typename Rule>
     auto world_samples(const std::bitset<N> prefix, const Rule rule) {
         std::vector<std::bitset<N>> world;
 
