@@ -22,6 +22,7 @@
 #include <string>
 #include <array>
 #include <vector>
+#include <map>
 #include <unordered_map>
 #include <unordered_set>
 #include <numeric>
@@ -342,27 +343,39 @@ inline namespace utils {
             return y; 
         };
     };
-
-    template <typename Input>
-    struct channel_identifier
+    // Has experience fixed rule(question) for every rule in which each output bit depends on at most K input channels?
+    template <typename Input, size_t K>
+    struct local_evidence
     {
         static constexpr size_t N = Input().size();
-        std::array<Input, N> followers;
+        std::vector<std::pair<Input, Input>> shown;
         const Input question;
-        Input (*rule)(const Input);
+        Input(*rule)(const Input);
 
-        channel_identifier(Input q, Input (*r)(const Input)) : question(q), rule(r) {
-            followers.fill(~Input{});                            // nothing ruled out yet
-        }
+        local_evidence(Input q, Input(*r)(const Input)) : question(q), rule(r) {}
+
         void operator+=(const Input x) {
-            for (size_t i = 0; i < N; ++i)
-                if (x[i])
-                    followers[i] &= rule(x);                     // keep channels that followed i every time
+            shown.push_back({ x, rule(x) });
         }
-        operator bool() const {
-            for (size_t i = 0; i < N; ++i)
-                if (question[i] and followers[i] != rule(Input().set(i)))     // a channel has been seen to follow itself
-                    return false;
+
+        bool suffices() const {
+            for (size_t j = 0; j < N; ++j) {
+                int answer = -1;                                         // value of bit j that all explanations agree on
+                for (unsigned long S = 0; S < (1ul << N); ++S) {         // every set of at most K input channels
+                    if (std::popcount(S) > int(K)) continue;
+                    std::map<size_t, bool> f;                     // bit j as a function of the channels in S
+                    bool explains = true;
+                    for (const auto& [x, y] : shown) {
+                        auto [it, new_pattern] = f.emplace(x.to_ulong() & S, y[j]);
+                        explains &= new_pattern or it->second == y[j];
+                    }
+                    if (!explains) continue;                             // S cannot explain bit j
+                    auto it = f.find(question.to_ulong() & S);
+                    if (it == f.end()) return false;                     // S explains bit j but never saw the question's pattern
+                    if (answer == -1) answer = it->second;
+                    else if ((bool)answer != it->second) return false;   // two explanations disagree
+                }
+            }
             return true;
         }
     };

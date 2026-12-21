@@ -322,11 +322,14 @@ private:
                     Model world_model, random_model;
 
                     size_t inputs = 0;
-                    // World training: random world input followed by the consequence and silence
-                    for (utils::channel_identifier<Input> enough(question, rule); !enough and inputs < SimulatedInfinity; inputs += 3) {
+                    for (utils::local_evidence<Input, 1> evidence(question, rule);  // the model has seen enough to answer the question
+                        not evidence.suffices() and inputs < SimulatedInfinity; 
+                        inputs += 3) 
+                    {
                         const Input x = utils::random_element(world);
+                        evidence += x;
+                        // World training: random world input x followed by the consequence rule(x) and silence
                         world_model << InputSequence{ scramble(x), scramble(rule(x)), Input{} }; 
-                        enough += x;
                     }
 
                     // Random training: just as many random inputs
@@ -338,6 +341,7 @@ private:
                 // Of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
                 auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
                     int n_W = 0, n_R = 0;
+                    int R_hits = 0;
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
                         auto [W, R, question, answer] = world_and_random_models();
 
@@ -345,8 +349,9 @@ private:
                         const bool R_hit = R(question) == answer;
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
+                        R_hits += R_hit;
 
-                        std::clog << n_W << ':' << n_R << ' ';
+                        std::clog << n_W << ':' << n_R << ' ' << R_hits << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
