@@ -343,25 +343,6 @@ inline namespace utils {
             return y; 
         };
     };
-
-    double McNemar_z(int a, int b, double gain=10) {
-        return (a - gain * b) / std::sqrt(gain * (a + b));
-    }
-
-    template <unsigned N>
-    struct BitPrint
-    {
-        std::bitset<N> val;
-        BitPrint(std::bitset<N> x) : val(x) {}
-        friend std::ostream& operator << (std::ostream& os, const BitPrint& x)
-        {
-            for (int i = 9; i >= 0; --i)
-                os << x.val[i] << ' ';
-            os << x.val.to_ulong();
-            return os;
-        }
-    };
-
 }   // utils
 }   // AGI
 }   // sprogar
