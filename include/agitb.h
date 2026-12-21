@@ -341,7 +341,6 @@ private:
                 // Of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
                 auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
                     int n_W = 0, n_R = 0;
-                    int R_hits = 0;
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
                         auto [W, R, question, answer] = world_and_random_models();
 
@@ -349,9 +348,8 @@ private:
                         const bool R_hit = R(question) == answer;
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
-                        R_hits += R_hit;
 
-                        std::clog << n_W << ':' << n_R << ' ' << R_hits << ' ';
+                        std::clog << n_W << ':' << n_R << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
