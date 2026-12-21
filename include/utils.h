@@ -288,7 +288,7 @@ inline namespace utils {
         return (x & rule(x)).none();
     };
 
-    // Returns an admissible input with 2 bits set and non-empty continuation under the rule.
+    // Returns an admissible input with QuestionBits bits set and non-empty continuation under the rule.
     template <typename Input, typename Rule>
     Input random_question(const Rule rule, size_t QuestionBits) {
         Input x = utils::random<Input>();
