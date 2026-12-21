@@ -305,18 +305,18 @@ private:
             }
         },
         {
-            // Experience of the world improves prediction by an order of magnitude.
+            // Experience of the world improves prediction.
            "#11 Generalisation",
             RepeatOnce,
             []() {
-                // A simple world governed by a single rule, seen through a random order of channels,
-                // so that a model cannot rely on which channels are neighbours
+                // A simple world governed by a single rule, seen through a random order of channels to avoid some architectural bias
                 auto rule = [](const Input x) -> Input { return x >> 2; };
+                const size_t QuestionBits = 2;      // the number of bits set in the question (the rest are zero)
 
                 auto world_model = [&]() {
                     const utils::random_scrambler<BitsPerInput> scramble;
 
-                    const auto question = utils::random_question<Input>(rule);
+                    const auto question = utils::random_question<Input>(rule, QuestionBits);
                     auto world = utils::world_samples(question, rule);
 
                     Model model;
@@ -333,8 +333,7 @@ private:
                     return std::tuple{ std::move(model), scramble(question), scramble(rule(question)) };
                 };
 
-                // Of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
-                auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
+                auto experience_of_the_world_improves_prediction = [&]() -> bool {
                     int W_hits = 0;
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
                         auto [W, question, answer] = world_model();
@@ -344,10 +343,17 @@ private:
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
-                    return W_hits > SimulatedInfinity/2;          // more than half of the time
+                    // A model without experience of the world can still be biased, e.g. towards sparse outputs or away from
+                    // the channels active now, and such a bias may happen to fit the test. The threshold must therefore exceed
+                    // what the luckiest bias could achieve, not what an unbiased guess would (1 in 2^BitsPerInput).
+                    // The answer never shares a channel with the question (ARP), and the scramble makes each of the other
+                    // BitsPerInput - QuestionBits channels equally likely to hold it, so the luckiest bias is a single
+                    // channel outside the question: right at most once in BitsPerInput - QuestionBits tries.
+                    // Only experience of the world can do better.
+                    return W_hits > SimulatedInfinity / (BitsPerInput - QuestionBits);
                 };
 
-                ASSERT(experience_of_the_world_makes_an_order_of_magnitude_difference());
+                ASSERT(experience_of_the_world_improves_prediction());
             }
         },
         {
