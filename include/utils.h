@@ -289,7 +289,7 @@ inline namespace utils {
 
     // Returns an admissible input with 2 bits set and non-empty continuation under the rule.
     template <typename Input, typename Rule>
-    Input random_prefix(const Rule rule) {
+    Input random_question(const Rule rule) {
         Input x = utils::random<Input>();
         while (x.count() != 2 or rule(x).none() or !ARP_admissible(x, rule))
             x = utils::random<Input>();
@@ -297,47 +297,51 @@ inline namespace utils {
     };
 
     template <typename Input, typename Rule>
-    bool equivalent(Input x, const Input prefix, const Rule rule) {
+    bool equivalent(Input x, const Input question, const Rule rule) {
         ASSERT(0 == rule(0));
         for (; x.any(); x = rule(x))
-            if (x == prefix)
+            if (x == question)
                 return true;   
         return false;
     }
 
-    template <typename Input, typename Rule>
-    auto behaviour(Input x, const Rule rule) {
-        using InputSequence = utils::InputSequence<Input>;
-        InputSequence seq;
 
-        seq.push_back(x);
-        while (x.any() and utils::random(0.5))
-            seq.push_back(x = rule(x));
-        if (seq.back().any())
-            seq.push_back(Input{});
-
-        return seq;
-    }
-
-    // Returns a range of admissible inputs distinct from the given prefix.
+    // Returns a range of admissible inputs distinct from the given question.
     template <size_t N, typename Rule>
-    auto world_samples(const std::bitset<N> prefix, const Rule rule) {
+    auto world_samples(const std::bitset<N> question, const Rule rule) {
         std::vector<std::bitset<N>> world;
 
         world.reserve(1 << (N-1));
         for (unsigned i = 1; i < (1<<N)-1; ++i) {
             std::bitset<N> x{ i };
-            if (!equivalent(x, prefix, rule)        // x0 != prefix, x1 != prefix, ...
-                and ARP_admissible(x, rule)         // ARP requirement #5
-                and rule(x).any()                   // avoid empty x continuations
-                //and (x & prefix) == prefix        // x must completely overlap the prefix
-                and x.count() >= prefix.count()+2)  // two or more additional bits are not just noise
+            if (!equivalent(x, question, rule)          // x0 != question, x1 != question, ...
+                and ARP_admissible(x, rule)             // ARP requirement #5
+                and rule(x).any()                       // avoid empty x continuations
+                //and (x & question) == question        // x must completely overlap the question
+                and x.count() >= question.count()+2)    // two or more additional bits are not just noise
                     {
                         world.push_back(x);
                     }
         }
         return world;
     }
+
+    template <size_t N>
+    struct random_scrambler
+    {
+        using Input = std::bitset<N>;
+        std::array<size_t, Input().size()> order;
+        random_scrambler() {
+            std::iota(order.begin(), order.end(), 0);
+            std::shuffle(order.begin(), order.end(), utils::rng);
+        }
+        Input operator()(const Input x) const { 
+            Input y; 
+            for (size_t i = 0; i < Input().size(); ++i)
+                y[order[i]] = x[i]; 
+            return y; 
+        };
+    };
 
     double McNemar_z(int a, int b, double gain=10) {
         return (a - gain * b) / std::sqrt(gain * (a + b));

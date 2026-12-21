@@ -108,6 +108,7 @@ private:
                 const Input x = random<Input>();
 
                 ASSERT(A == B);                 // A_0 == B_0
+                ASSERT(A() == Input());         // convention: no knowledge at step 0
             }
         },
         {
@@ -309,40 +310,40 @@ private:
            "#11 Generalisation",
             RepeatOnce,
             []() {
-                // A simple world governed by a single rule
-                auto rule = [](const Input x) -> Input { return x >> 3; };
+                // A simple world governed by a single rule, seen through a random order of channels,
+                // so that a model cannot rely on which channels are neighbours
+                auto rule = [](const Input x) -> Input { return x >> 2; };
 
                 auto world_and_random_models = [&]() {
-                    const auto prefix = utils::random_prefix<Input>(rule);
-                    auto world = utils::world_samples(prefix, rule);
-                    
-                    ASSERT(Model{}(prefix) != rule(prefix));            // the answer is not built in
+                    const utils::random_scrambler<BitsPerInput> scramble;
+
+                    const auto question = utils::random_question<Input>(rule);
+                    auto world = utils::world_samples(question, rule);
 
                     Model world_model, random_model;
 
                     size_t inputs = 0;
-                    // World training:
+                    // World training: every input of the world once, in random order, followed by its consequence and silence
                     std::shuffle(world.begin(), world.end(), utils::rng);
                     for (const Input x : world) {
-                        world_model << InputSequence{ x, rule(x), Input{} };
+                        world_model << InputSequence{ scramble(x), scramble(rule(x)), Input{} };
                         inputs += 3;
                     }
 
-                    // Random training:
-                    random_model << utils::InputSequence(InputSequence::random, inputs - 1) << Input{};
-                    
-                    return std::tuple{ std::move(world_model), std::move(random_model), prefix };
+                    // Random training: just as many random inputs
+                    random_model << InputSequence(InputSequence::random, inputs - 1) << Input{};
+
+                    return std::tuple{ std::move(world_model), std::move(random_model), question, scramble(rule(question)) };
                 };
 
                 // Of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
                 auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
                     int n_W = 0, n_R = 0;
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
-                        auto [W, R, prefix] = world_and_random_models();
+                        auto [W, R, question, answer] = world_and_random_models();
 
-                        const Input continuation = rule(prefix);
-                        const bool W_hit = W(prefix) == continuation;
-                        const bool R_hit = R(prefix) == continuation;
+                        const bool W_hit = W(question) == answer;
+                        const bool R_hit = R(question) == answer;
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
