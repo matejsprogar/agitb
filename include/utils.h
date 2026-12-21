@@ -283,13 +283,13 @@ inline namespace utils {
     }
 
     template <typename Input, typename Rule>
-    bool ARP_admissible(const Input x, Rule rule) {
+    bool ARP_admissible(const Input x, const Rule rule) {
         return (x & rule(x)).none();
     };
 
     // Returns an admissible input with 2 bits set and non-empty continuation under the rule.
     template <typename Input, typename Rule>
-    Input random_prefix(Rule rule) {
+    Input random_prefix(const Rule rule) {
         Input x = utils::random<Input>();
         while (x.count() != 2 or rule(x).none() or !ARP_admissible(x, rule))
             x = utils::random<Input>();
@@ -297,16 +297,31 @@ inline namespace utils {
     };
 
     template <typename Input, typename Rule>
-    bool equivalent(Input x, const Input prefix, Rule rule) {
+    bool equivalent(Input x, const Input prefix, const Rule rule) {
+        ASSERT(0 == rule(0));
         for (; x.any(); x = rule(x))
             if (x == prefix)
                 return true;   
         return false;
     }
 
+    template <typename Input, typename Rule>
+    auto behaviour(Input x, const Rule rule) {
+        using InputSequence = utils::InputSequence<Input>;
+        InputSequence seq;
+
+        seq.push_back(x);
+        while (x.any() and utils::random(0.5))
+            seq.push_back(x = rule(x));
+        if (seq.back().any())
+            seq.push_back(Input{});
+
+        return seq;
+    }
+
     // Returns a range of admissible inputs distinct from the given prefix.
     template <unsigned N, typename Rule>
-    auto world_samples(const std::bitset<N> prefix, Rule rule) {
+    auto world_samples(const std::bitset<N> prefix, const Rule rule) {
         std::vector<std::bitset<N>> world;
 
         world.reserve(1 << (N-1));
@@ -315,27 +330,13 @@ inline namespace utils {
             if (!equivalent(x, prefix, rule)        // x0 != prefix, x1 != prefix, ...
                 and ARP_admissible(x, rule)         // ARP requirement #5
                 and rule(x).any()                   // avoid empty x continuations
-                and x != prefix                     // not the prefix
                 //and (x & prefix) == prefix        // x must completely overlap the prefix
-                and x.count() >= prefix.count()+2)  // two or more additional bits are not noise
+                and x.count() >= prefix.count()+2)  // two or more additional bits are not just noise
                     {
                         world.push_back(x);
                     }
         }
         return world;
-    }
-
-    template <typename Input, typename Rule>
-    auto behaviour(const Input start, Rule rule) {
-        using InputSequence = utils::InputSequence<Input>;
-        InputSequence seq;
-
-        Input x = start;
-        while (x.any() and utils::random(0.5)) {
-            seq.push_back(x);
-            x = rule(x);
-        }
-        return seq;
     }
 
     double McNemar_z(int a, int b, double gain=10) {
