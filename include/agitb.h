@@ -322,19 +322,11 @@ private:
                     Model world_model, random_model;
 
                     size_t inputs = 0;
-                    for (utils::local_evidence<Input, 1> evidence(question, rule);  // the model has seen enough to answer the question
-                        not evidence.suffices() and inputs < SimulatedInfinity;)
-                    {
-                        Input x = utils::random_element(world);
-                        // World training: random world input x followed by the consequences rule(x)
-                        while (x.any()) {
-                            evidence += x;
-                            world_model << scramble(x);
-                            x = rule(x);
-                            inputs += 1;
-                        }
-                        world_model << Input();
-                        inputs += 1;
+                    // World training: every input of the world once, in random order, followed by its consequence and silence
+                    std::shuffle(world.begin(), world.end(), utils::rng);
+                    for (const Input x : world) {
+                        world_model << InputSequence{ scramble(x), scramble(rule(x)), Input{} };
+                        inputs += 3;
                     }
 
                     // Random training: just as many random inputs

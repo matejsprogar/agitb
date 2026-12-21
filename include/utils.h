@@ -343,43 +343,6 @@ inline namespace utils {
             return y; 
         };
     };
-    // Has experience fixed rule(question) for every rule in which each output bit depends on at most K input channels?
-    template <typename Input, size_t K>
-    struct local_evidence
-    {
-        static constexpr size_t N = Input().size();
-        std::vector<std::pair<Input, Input>> shown;
-        const Input question;
-        Input(*rule)(const Input);
-
-        local_evidence(Input q, Input(*r)(const Input)) : question(q), rule(r) {}
-
-        void operator+=(const Input x) {
-            shown.push_back({ x, rule(x) });
-        }
-
-        bool suffices() const {
-            for (size_t j = 0; j < N; ++j) {
-                int answer = -1;                                         // value of bit j that all explanations agree on
-                for (unsigned long S = 0; S < (1ul << N); ++S) {         // every set of at most K input channels
-                    if (std::popcount(S) > int(K)) continue;
-                    std::map<size_t, bool> f;                     // bit j as a function of the channels in S
-                    bool explains = true;
-                    for (const auto& [x, y] : shown) {
-                        auto [it, new_pattern] = f.emplace(x.to_ulong() & S, y[j]);
-                        explains &= new_pattern or it->second == y[j];
-                    }
-                    if (!explains) continue;                             // S cannot explain bit j
-                    auto it = f.find(question.to_ulong() & S);
-                    if (it == f.end()) return false;                     // S explains bit j but never saw the question's pattern
-                    if (answer == -1) answer = it->second;
-                    else if ((bool)answer != it->second) return false;   // two explanations disagree
-                }
-            }
-            return true;
-        }
-    };
-
 
     double McNemar_z(int a, int b, double gain=10) {
         return (a - gain * b) / std::sqrt(gain * (a + b));
