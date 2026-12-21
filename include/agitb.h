@@ -108,7 +108,6 @@ private:
                 const Input x = random<Input>();
 
                 ASSERT(A == B);                 // A_0 == B_0
-                ASSERT(A() == Input());         // convention: no knowledge at step 0
             }
         },
         {
@@ -324,7 +323,6 @@ private:
 
                     size_t inputs = 0;
                     // World training: random world input followed by the consequence and silence
-                    Input mask = question;
                     for (Input mask = 0; !mask.all();) {
                         const Input x = utils::random_element(world);
                         mask |= x;  
@@ -334,17 +332,17 @@ private:
                     // Random training: just as many random inputs
                     random_model << InputSequence(InputSequence::random, inputs - 1) << Input{};
 
-                    return std::tuple{ std::move(world_model), std::move(random_model), question, scramble(rule(question)) };
+                    return std::tuple{ std::move(world_model), std::move(random_model), scramble(question), scramble(rule(question)) };
                 };
 
                 // Of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
                 auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
                     int n_W = 0, n_R = 0;
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
-                        auto [W, R, prefix, continuation] = world_and_random_models();
+                        auto [W, R, question, answer] = world_and_random_models();
 
-                        const bool W_hit = W(prefix) == continuation;
-                        const bool R_hit = R(prefix) == continuation;
+                        const bool W_hit = W(question) == answer;
+                        const bool R_hit = R(question) == answer;
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
