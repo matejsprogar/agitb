@@ -323,10 +323,10 @@ private:
 
                     size_t inputs = 0;
                     // World training: random world input followed by the consequence and silence
-                    for (Input mask = 0; !mask.all();) {
+                    for (utils::channel_identifier<Input> enough(question, rule); !enough and inputs < SimulatedInfinity; inputs += 3) {
                         const Input x = utils::random_element(world);
-                        mask |= x;  
-                        inputs += 3 * (1 + world_model.time_to_learn(InputSequence{ scramble(x), scramble(rule(x)), Input{} }));
+                        world_model << InputSequence{ scramble(x), scramble(rule(x)), Input{} }; 
+                        enough += x;
                     }
 
                     // Random training: just as many random inputs

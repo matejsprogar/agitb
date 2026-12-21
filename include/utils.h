@@ -343,6 +343,31 @@ inline namespace utils {
         };
     };
 
+    template <typename Input>
+    struct channel_identifier
+    {
+        static constexpr size_t N = Input().size();
+        std::array<Input, N> followers;
+        const Input question;
+        Input (*rule)(const Input);
+
+        channel_identifier(Input q, Input (*r)(const Input)) : question(q), rule(r) {
+            followers.fill(~Input{});                            // nothing ruled out yet
+        }
+        void operator+=(const Input x) {
+            for (size_t i = 0; i < N; ++i)
+                if (x[i])
+                    followers[i] &= rule(x);                     // keep channels that followed i every time
+        }
+        operator bool() const {
+            for (size_t i = 0; i < N; ++i)
+                if (question[i] and followers[i] != rule(Input().set(i)))     // a channel has been seen to follow itself
+                    return false;
+            return true;
+        }
+    };
+
+
     double McNemar_z(int a, int b, double gain=10) {
         return (a - gain * b) / std::sqrt(gain * (a + b));
     }
