@@ -323,13 +323,18 @@ private:
 
                     size_t inputs = 0;
                     for (utils::local_evidence<Input, 1> evidence(question, rule);  // the model has seen enough to answer the question
-                        not evidence.suffices() and inputs < SimulatedInfinity; 
-                        inputs += 3) 
+                        not evidence.suffices() and inputs < SimulatedInfinity;)
                     {
-                        const Input x = utils::random_element(world);
-                        evidence += x;
-                        // World training: random world input x followed by the consequence rule(x) and silence
-                        world_model << InputSequence{ scramble(x), scramble(rule(x)), Input{} }; 
+                        Input x = utils::random_element(world);
+                        // World training: random world input x followed by the consequences rule(x)
+                        while (x.any()) {
+                            evidence += x;
+                            world_model << scramble(x);
+                            x = rule(x);
+                            inputs += 1;
+                        }
+                        world_model << Input();
+                        inputs += 1;
                     }
 
                     // Random training: just as many random inputs
