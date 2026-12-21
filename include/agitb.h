@@ -323,11 +323,12 @@ private:
                     Model world_model, random_model;
 
                     size_t inputs = 0;
-                    // World training: every input of the world once, in random order, followed by its consequence and silence
-                    std::shuffle(world.begin(), world.end(), utils::rng);
-                    for (const Input x : world) {
-                        world_model << InputSequence{ scramble(x), scramble(rule(x)), Input{} };
-                        inputs += 3;
+                    // World training: random world input followed by the consequence and silence
+                    Input mask = question;
+                    for (Input mask = 0; !mask.all();) {
+                        const Input x = utils::random_element(world);
+                        mask |= x;  
+                        inputs += 3 * (1 + world_model.time_to_learn(InputSequence{ scramble(x), scramble(rule(x)), Input{} }));
                     }
 
                     // Random training: just as many random inputs
@@ -340,10 +341,10 @@ private:
                 auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
                     int n_W = 0, n_R = 0;
                     for (size_t i = 1; i <= SimulatedInfinity; ++i) {
-                        auto [W, R, question, answer] = world_and_random_models();
+                        auto [W, R, prefix, continuation] = world_and_random_models();
 
-                        const bool W_hit = W(question) == answer;
-                        const bool R_hit = R(question) == answer;
+                        const bool W_hit = W(prefix) == continuation;
+                        const bool R_hit = R(prefix) == continuation;
                         n_W += W_hit and not R_hit;
                         n_R += R_hit and not W_hit;
 
