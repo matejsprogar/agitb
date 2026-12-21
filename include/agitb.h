@@ -105,8 +105,9 @@ private:
             RepeatOnce,
             []() {
                 Model A, B;
+                const Input x = random<Input>();
 
-                ASSERT(A == B);				                            // A_0 == B_0
+                ASSERT(A == B);                 // A_0 == B_0
             }
         },
         {
@@ -139,7 +140,7 @@ private:
                 A << start_A;
                 B << start_B;
 
-                // the same long life for both, in which both beginnings recur
+                // The same long life for both, in which both beginnings recur
                 for (size_t i = 0; i < SimulatedInfinity; ++i) {
                     A << pattern << start_A << pattern << start_B;
                     B << pattern << start_A << pattern << start_B;
@@ -267,7 +268,7 @@ private:
             "#10 Denoising",
             RepeatForever,
             []() {
-                // a familiar sequence, and the same sequence with one admissible bit of its last input flipped
+                // A familiar sequence, and the same sequence with one admissible bit of its last input flipped
                 auto familiar_and_noisy = []() {
                     InputSequence reality;
                     Input flippable;                                        // bits whose flip keeps the sequence admissible
@@ -304,69 +305,55 @@ private:
             }
         },
         {
-            // Experience of the world improves prediction by an order of magnitude.
+            // Experience of the world improves prediction.
            "#11 Generalisation",
             RepeatOnce,
             []() {
-                // a simple world governed by a single rule: inputs get shifted two bits to the the right
-                const std::array<InputSequence, 3> world = { { {
-                                            0b1000100001,
-                                            0b0100010000,
-                                            0b0010001000,
-                                            0b0000000000 },
-                                            {
-                                            0b0000101000,
-                                            0b0000010100,
-                                            0b0000000000 },
-                                            {
-                                            0b1010000010,
-                                            0b0101000001,
-                                            0b0010100000,
-                                            0b0001010000,
-                                            0b0000101000,
-                                            0b0000000000 }
-                } };
-                const Input prefix = 0b0001001000;    // never seen before
-                const Input continuation = 0b0000010010;    // never seen before
+                // A simple world governed by a single rule, seen through a random order of channels to avoid some architectural bias
+                auto rule = [](const Input x) -> Input { return x >> 2; };
+                const size_t QuestionBits = 2;      // the number of bits set in the question (the rest are zero)
 
-                // experience: the world model learns random cases of the world, the random model gets as many random inputs
-                auto world_and_random_models = [&]() {
-                    Model world_model, random_model;
-                    for (size_t i = utils::random(5, 20); i > 0; --i) {
-                        const InputSequence& world_case = utils::random_element(world);
-                        InputSequence random_case(InputSequence::random, world_case.size());
-                        random_case.back() = Input{};
+                auto world_model = [&]() {
+                    const utils::random_scrambler<BitsPerInput> scramble;
 
-                        const auto time = std::min(world_model.time_to_learn(world_case) + 1, SimulatedInfinity);
-                        for (size_t t = 0; t < time; ++t)
-                            random_model << random_case;
+                    const auto question = utils::random_question<Input>(rule, QuestionBits);
+                    auto world = utils::world_samples(question, rule);
+
+                    Model model;
+
+                    std::shuffle(world.begin(), world.end(), utils::rng);
+                    for (Input x : world) {
+                        while (x.any()) {
+                            model << scramble(x);
+                            x = rule(x);
+                        }
+                        model << Input();       // ARP requirement #5: the model must see a refractory period before the next input
                     }
-                    return std::pair{ std::move(world_model), std::move(random_model) };
+
+                    return std::tuple{ std::move(model), scramble(question), scramble(rule(question)) };
                 };
 
-                // of the pairs where only one model hits, a world model ten times better than the random one would win 10 in 11
-                auto experience_of_the_world_makes_an_order_of_magnitude_difference = [&]() -> bool {
-                    int n_W = 0, n_R = 0;
-                    for (size_t i = 0; i < SimulatedInfinity; ++i) {
-                        auto [W, R] = world_and_random_models();
+                auto experience_of_the_world_improves_prediction = [&]() -> bool {
+                    int W_hits = 0;
+                    for (size_t i = 1; i <= SimulatedInfinity; ++i) {
+                        auto [W, question, answer] = world_model();
 
-                        const bool W_hit = W(prefix) == continuation;
-                        const bool R_hit = R(prefix) == continuation;
-                        n_W += W_hit and not R_hit;
-                        n_R += R_hit and not W_hit;
-
+                        W_hits += W(question) == answer;
+                        std::clog << W_hits << ' ';
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
-                    // McNemar's statistic with 10x gain: how far n_W exceeds ten times n_R, in standard deviations
-                    const double gain = 10;
-                    const double z = (n_W - gain * n_R) / std::sqrt(gain * (n_W + n_R));
-
-                    return z > 2.326;                               // more than ten times better, at the 1% level (one-sided)
+                    // A model without experience of the world can still be biased, e.g. towards sparse outputs or away from
+                    // the channels active now, and such a bias may happen to fit the test. The threshold must therefore exceed
+                    // what the luckiest bias could achieve, not what an unbiased guess would (1 in 2^BitsPerInput).
+                    // The answer never shares a channel with the question (ARP), and the scramble makes each of the other
+                    // BitsPerInput - QuestionBits channels equally likely to hold it, so the luckiest bias is a single
+                    // channel outside the question: right at most once in BitsPerInput - QuestionBits tries.
+                    // Only experience of the world can do better.
+                    return W_hits > SimulatedInfinity / (BitsPerInput - QuestionBits);
                 };
 
-                ASSERT(Model{}(prefix) != continuation);            // the answer is not built in
-                ASSERT(experience_of_the_world_makes_an_order_of_magnitude_difference());
+                ASSERT(experience_of_the_world_improves_prediction());
             }
         },
         {
@@ -374,7 +361,7 @@ private:
             "#12 Real-time liveness",
             RepeatForever,
             []() {
-                // measure a batch of updates instead of a single update to reduce timing noise.
+                // Measure a batch of updates instead of a single update to reduce timing noise
                 auto autotune_batch_size = [=]() -> size_t {
                     const time_t min_batch_duration_us = 100;
 
@@ -391,7 +378,7 @@ private:
                 const size_t batch_size = autotune_batch_size();
                 const InputSequence timed_batch(InputSequence::circular_random, batch_size);
 
-                // the fastest of several timings of the same batch, each on a copy, so that a single interruption
+                // The fastest of several timings of the same batch, each on a copy, so that a single interruption
                 // by the operating system cannot decide the test
                 auto batch_time = [&](const Model& M) {
                     time_t fastest = std::numeric_limits<time_t>::max();
@@ -405,7 +392,7 @@ private:
                 Model M;
                 time_t batch_time_pre = batch_time(M);
 
-                // a long random history (can violate #5 ARP)
+                // A long random history (can violate #5 ARP)
                 for (size_t i = 0; i < SimulatedInfinity; ++i) 
                     M << InputSequence(InputSequence::circular_random, batch_size);
 

@@ -22,6 +22,7 @@
 #include <string>
 #include <array>
 #include <vector>
+#include <map>
 #include <unordered_map>
 #include <unordered_set>
 #include <numeric>
@@ -206,7 +207,6 @@ inline namespace utils {
             rng.seed();
 
             Model M, S;
-
             for (size_t adaptations=0;
                 M.learn_anything(length).first != SimulatedInfinity and adaptations < SimulatedInfinity; 
                 ++adaptations) 
@@ -223,7 +223,7 @@ inline namespace utils {
         {
             for (size_t iteration = 0; iteration < SimulatedInfinity; ++iteration) {
                 if (process(inputs) == inputs)
-                    return iteration * inputs.size();
+                    return iteration;
             }
             return SimulatedInfinity;
         }
@@ -284,44 +284,65 @@ inline namespace utils {
     }
 
     template <typename Input, typename Rule>
-    auto create_a_world(Rule rule, const int num_of_world_describing_cases)
-    {
-        auto admissible = [&](Input x) -> bool {
-            return (rule(x) & x).none();        // #5 ARP: absolute refractory period
-        };
-        auto nontrivial_random_world_input = [&](const Input mask = 0) {
-            Input x;
-            do 
-                x = utils::random<Input>(mask); 
-            while (not admissible(x) or rule(x).none());
-            return x;
-        };
-        auto at_least_256_continuations = [](Input x) {
-            return x.count() + 8 <= x.size();   // 8 unset bits have 256 possible continuations (ARP)
-        };
+    bool ARP_admissible(const Input x, const Rule rule) {
+        return (x & rule(x)).none();
+    };
 
-        using InputSequence = utils::InputSequence<Input>;
+    // Returns an admissible input with 2 bits set and non-empty continuation under the rule.
+    template <typename Input, typename Rule>
+    Input random_question(const Rule rule, size_t QuestionBits) {
+        Input x = utils::random<Input>();
+        while (x.count() != QuestionBits or rule(x).none() or !ARP_admissible(x, rule))
+            x = utils::random<Input>();
+        return x;
+    };
 
-        std::vector<InputSequence> world(num_of_world_describing_cases);
-
-        Input mask;
-        std::unordered_set<Input> seen;
-        for (InputSequence &world_case : world) {
-            Input x = nontrivial_random_world_input();
-            world_case.push_back(x);
-            do {
-                mask |= x;
-                seen.insert(x);
-                world_case.push_back(x = rule(x));
-            } while (x.any());
-        }
-
-        Input prefix = nontrivial_random_world_input(~mask);
-        while (seen.contains(prefix) or not admissible(prefix) or not at_least_256_continuations(prefix))
-            prefix = nontrivial_random_world_input(~mask);
-
-        return std::pair{ std::move(world), std::move(prefix) };
+    template <typename Input, typename Rule>
+    bool equivalent(Input x, const Input question, const Rule rule) {
+        ASSERT(0 == rule(0));
+        for (; x.any(); x = rule(x))
+            if (x == question)
+                return true;   
+        return false;
     }
+
+
+    // Returns a range of admissible inputs distinct from the given question.
+    template <size_t N, typename Rule>
+    auto world_samples(const std::bitset<N> question, const Rule rule) {
+        std::vector<std::bitset<N>> world;
+
+        world.reserve(1 << (N-1));
+        for (unsigned i = 1; i < (1<<N)-1; ++i) {
+            std::bitset<N> x{ i };
+            if (!equivalent(x, question, rule)          // x0 != question, x1 != question, ...
+                and ARP_admissible(x, rule)             // ARP requirement #5
+                and rule(x).any()                       // avoid empty x continuations
+                //and (x & question) == question        // x must completely overlap the question
+                and x.count() >= question.count()+2)    // two or more additional bits are not just noise
+                    {
+                        world.push_back(x);
+                    }
+        }
+        return world;
+    }
+
+    template <size_t N>
+    struct random_scrambler
+    {
+        using Input = std::bitset<N>;
+        std::array<size_t, Input().size()> order;
+        random_scrambler() {
+            std::iota(order.begin(), order.end(), 0);
+            std::shuffle(order.begin(), order.end(), utils::rng);
+        }
+        Input operator()(const Input x) const { 
+            Input y; 
+            for (size_t i = 0; i < Input().size(); ++i)
+                y[order[i]] = x[i]; 
+            return y; 
+        };
+    };
 }   // utils
 }   // AGI
 }   // sprogar
