@@ -390,6 +390,8 @@ private:
                 };
 
                 Model M;
+                const InputSequence warm_up(InputSequence::random, SimulatedInfinity/100);  // 1% 
+                M << warm_up << Input();
                 time_t batch_time_pre = batch_time(M);
 
                 // A long random history (can violate #5 ARP)
