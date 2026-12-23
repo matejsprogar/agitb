@@ -322,13 +322,8 @@ private:
                     Model model;
 
                     std::shuffle(world.begin(), world.end(), utils::rng);
-                    for (Input x : world) {
-                        while (x.any()) {
-                            model << scramble(x);
-                            x = rule(x);
-                        }
-                        model << Input();       // ARP requirement #5: the model must see a refractory period before the next input
-                    }
+                    for (const Input x : world)
+                        model << InputSequence{scramble(x), scramble(rule(x)), Input()};
 
                     return std::tuple{ std::move(model), scramble(question), scramble(rule(question)) };
                 };
