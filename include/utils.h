@@ -41,9 +41,12 @@ namespace sprogar {
                             exit(-1), 0))
 
 // UI helpers
-inline std::string red(const char* msg) { return std::format("\033[91m{}\033[0m", msg); }
-inline std::string green(const char* msg) { return std::format("\033[92m{}\033[0m", msg); }
-inline std::string yellow(const char* msg) { return std::format("\033[93m{}\033[0m", msg); }
+template <typename T>
+inline std::string red(const T msg) { return std::format("\033[91m{}\033[0m", msg); }
+template <typename T>
+inline std::string green(const T msg) { return std::format("\033[92m{}\033[0m", msg); }
+template <typename T>
+inline std::string yellow(const T msg) { return std::format("\033[93m{}\033[0m", msg); }
 
 namespace AGI {
 inline namespace utils {
