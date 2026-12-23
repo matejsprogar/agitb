@@ -305,7 +305,7 @@ inline namespace utils {
         auto distance = [](Input a, Input b) { return (a^b).count(); };
         ASSERT(0 == rule(0));
         for (; x.any(); x = rule(x))
-            if (distance(x, question)<2)
+            if (distance(x, question) < 2)              // require a 2-bit difference at all times
                 return true;   
         return false;
     }
@@ -321,12 +321,10 @@ inline namespace utils {
             std::bitset<N> x{ i };
             if (!equivalent(x, question, rule)          // x0 != question, x1 != question, ...
                 and ARP_admissible(x, rule)             // ARP requirement #5
-                and rule(x).any()                       // avoid empty x continuations
-                //and (x & question) == question        // x must completely overlap the question
-                and x.count() >= question.count()+2)    // two or more additional bits are not just noise
-                    {
-                        world.push_back(x);
-                    }
+                and rule(x).any())                      // avoid empty x continuations
+            {
+                world.push_back(x);
+            }
         }
         return world;
     }
