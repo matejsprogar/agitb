@@ -322,8 +322,11 @@ private:
                     Model model;
 
                     std::shuffle(world.begin(), world.end(), utils::rng);
-                    for (const Input x : world)
-                        model << InputSequence{scramble(x), scramble(rule(x)), Input()};
+                    for (Input x : world) {
+                        model << scramble(x);
+                        while (x.any() and utils::random(0.5))
+                            model << scramble(x = rule(x));
+                    }
 
                     return std::tuple{ std::move(model), scramble(question), scramble(rule(question)) };
                 };

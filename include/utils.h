@@ -299,9 +299,10 @@ inline namespace utils {
 
     template <typename Input, typename Rule>
     bool equivalent(Input x, const Input question, const Rule rule) {
+        auto distance = [](Input a, Input b) { return (a^b).count(); };
         ASSERT(0 == rule(0));
         for (; x.any(); x = rule(x))
-            if (x == question)
+            if (distance(x, question)<2)
                 return true;   
         return false;
     }
