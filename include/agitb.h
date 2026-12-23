@@ -326,6 +326,8 @@ private:
                         model << scramble(x);
                         while (x.any() and utils::random(0.5))
                             model << scramble(x = rule(x));
+                        if (x.any())
+                            model << Input();
                     }
 
                     return std::tuple{ std::move(model), scramble(question), scramble(rule(question)) };
