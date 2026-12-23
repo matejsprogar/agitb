@@ -338,14 +338,10 @@ private:
                         std::clog << i << '/' << SimulatedInfinity << '\r';
                     }
 
-                    // A model without experience of the world can still be biased, e.g. towards sparse outputs or away from
-                    // the channels active now, and such a bias may happen to fit the test. The threshold must therefore exceed
-                    // what the luckiest bias could achieve, not what an unbiased guess would (1 in 2^BitsPerInput).
-                    // The answer never shares a channel with the question (ARP), and the scramble makes each of the other
-                    // BitsPerInput - QuestionBits channels equally likely to hold it, so the luckiest bias is a single
-                    // channel outside the question: right at most once in BitsPerInput - QuestionBits tries.
-                    // Only experience of the world can do better.
-                    return W_hits > SimulatedInfinity / (BitsPerInput - QuestionBits);
+                    // Because of the ARP and scramble, the best possible guess is one channel outside the question,
+                    // right at most once in BitsPerInput - QuestionBits tries; only experience can do better.
+                    const double P_best_blind_guess = 1.0 / (BitsPerInput - QuestionBits);
+                    return W_hits > SimulatedInfinity * P_best_blind_guess;
                 };
 
                 ASSERT(experience_of_the_world_improves_prediction());
