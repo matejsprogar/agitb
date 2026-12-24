@@ -302,11 +302,10 @@ inline namespace utils {
 
     template <typename Input, typename Rule>
     bool equivalent(Input x, const Input question, const Rule rule) {
-        auto distance = [](Input a, Input b) { return (a^b).count(); };
         ASSERT(0 == rule(0));
         for (; x.any(); x = rule(x))
-            if (x == question)              // require a 2-bit difference at all times
-                return true;   
+            if (x == question)
+                return true;
         return false;
     }
 
