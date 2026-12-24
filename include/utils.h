@@ -328,20 +328,6 @@ inline namespace utils {
         }
         return world;
     }
-
-    template <size_t N>
-    struct random_scrambler
-    {
-        using Input = std::bitset<N>;
-        std::array<size_t, Input().size()> order;
-        random_scrambler() {
-            std::iota(order.begin(), order.end(), 0);
-            std::shuffle(order.begin(), order.end(), utils::rng);
-        }
-        Input operator()(const Input x) const { 
-            return x; 
-        };
-    };
 }   // utils
 }   // AGI
 }   // sprogar

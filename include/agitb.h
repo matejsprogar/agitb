@@ -309,18 +309,18 @@ private:
            "#11 Generalisation",
             RepeatOnce,
             []() {
-                // A simple world governed by a single rule, seen through a random order of channels to avoid some architectural bias
+                // A simple world governed by a single rule
                 auto rule = [](const Input x) -> Input { return x >> 2; };
-                const size_t QuestionBits = 2;      // the number of bits set in the question (the rest are zero)
+                const size_t QuestionSetBits = 2;
 
                 auto world_model = [&]() {
-                    const auto question = utils::random_question<Input>(rule, QuestionBits);
+                    const auto question = utils::random_question<Input>(rule, QuestionSetBits);
                     auto world = utils::world_samples(question, rule);
 
                     Model model;
 
-                    for (size_t i = 0; i < world.size(); ++i) {
-                        Input x = utils::random_element(world);
+                    std::shuffle(world.begin(), world.end(), utils::rng);
+                    for (Input x : world) {
                         while (x.any()) {
                             model << x;
                             x = rule(x);
@@ -342,8 +342,8 @@ private:
                     }
 
                     // Because of the ARP and scramble, the best possible guess is one channel outside the question,
-                    // right at most once in BitsPerInput - QuestionBits tries; only experience can do better.
-                    const double P_best_blind_guess = 1.0 / (BitsPerInput - QuestionBits);
+                    // right at most once in BitsPerInput - QuestionSetBits tries; only experience can do better.
+                    const double P_best_blind_guess = 1.0 / (BitsPerInput - QuestionSetBits);
                     return W_hits > SimulatedInfinity * P_best_blind_guess;
                 };
 
