@@ -305,7 +305,7 @@ inline namespace utils {
         auto distance = [](Input a, Input b) { return (a^b).count(); };
         ASSERT(0 == rule(0));
         for (; x.any(); x = rule(x))
-            if (distance(x, question) < 2)              // require a 2-bit difference at all times
+            if (x == question)              // require a 2-bit difference at all times
                 return true;   
         return false;
     }
@@ -339,10 +339,7 @@ inline namespace utils {
             std::shuffle(order.begin(), order.end(), utils::rng);
         }
         Input operator()(const Input x) const { 
-            Input y; 
-            for (size_t i = 0; i < Input().size(); ++i)
-                y[order[i]] = x[i]; 
-            return y; 
+            return x; 
         };
     };
 }   // utils

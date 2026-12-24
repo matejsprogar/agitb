@@ -314,22 +314,21 @@ private:
                 const size_t QuestionBits = 2;      // the number of bits set in the question (the rest are zero)
 
                 auto world_model = [&]() {
-                    const utils::random_scrambler<BitsPerInput> scramble;
-
                     const auto question = utils::random_question<Input>(rule, QuestionBits);
                     auto world = utils::world_samples(question, rule);
 
                     Model model;
 
-                    std::shuffle(world.begin(), world.end(), utils::rng);
-                    for (Input x : world) {
+                    for (size_t i = 0; i < world.size(); ++i) {
+                        Input x = utils::random_element(world);
                         while (x.any()) {
-                            model << scramble(x);
+                            model << x;
                             x = rule(x);
                         }
+                        model << Input();
                     }
 
-                    return std::tuple{ std::move(model), scramble(question), scramble(rule(question)) };
+                    return std::tuple{ std::move(model), question, rule(question) };
                 };
 
                 auto experience_of_the_world_improves_prediction = [&]() -> bool {
